@@ -1,0 +1,98 @@
+1password	app	_1password		
+aether	app	aether		
+alacritty	app	alacritty		
+amp-cli	app	amp-cli		
+amp-desktop-bin	app	amp-desktop		
+antigravity	app	antigravity		
+bitwarden	app	bitwarden		
+brave-bin	app	brave		
+brave-origin-bin	app	brave-origin		
+bun	app	bun		
+cards	app	cards		
+openai-codex-desktop	app	chatgpt		
+checkmate	app	checkmate		
+google-chrome	app	chrome		
+claude-code	app	claude-code		
+clojure	app	clojure		
+openai-codex	app	codex		
+cursor-bin	app	cursor		
+deno	app	deno		
+voxtype-bin	app	dictation		
+dotnet-sdk	app	dotnet		
+dropbox	app	dropbox		
+microsoft-edge-stable-bin	app	edge		
+elixir	app	elixir		
+omarchy-emacs	app	emacs		
+epic-games-launcher-bin	app	epic		
+firefox	app	firefox		
+foot	app	foot		
+ghostty	app	ghostty		
+go	app	go		
+grok-bot	app	grok-bot		
+helix	app	helix		
+heroic-games-launcher-bin	app	heroic		
+hype	app	hype		
+jdk-openjdk	app	java		
+kitty	app	kitty		
+ladybird-bin	app	ladybird		
+lmstudio-bin	app	lm-studio		
+lutris	app	lutris		
+minecraft-launcher	app	minecraft		
+monologue	app	monologue		
+moonlight-qt	app	moonlight		
+nodejs	app	nodejs		
+nordvpn-bin	app	nordvpn		
+notion-desktop	app	notion-desktop		
+obsidian	app	obsidian		
+ocaml	app	ocaml		
+omacalc	app	omacalc		
+omacut	app	omacut		
+omarchy-local-ai	app	omarchy-local-ai		
+omawrite	app	omawrite		
+once-bin	app	once		
+openclaw	app	openclaw		
+opencode	app	opencode		
+php	app	php		
+python	app	python		
+retroarch	app	retroarch		
+rustup	app	rust		
+scala	app	scala		
+signal-desktop	app	signal		
+signed	app	signed		
+slack-desktop	app	slack		
+spotify	app	spotify		
+steam	app	steam		
+sublime-text-4	app	sublime		
+symfony-cli	app	symfony		
+t3code-bin	app	t3-code		
+vim	app	vim		
+visual-studio-code-bin	app	vscode		
+xpadneo	app	xbox-controllers		
+zed	app	zed		
+zen-browser-bin	app	zen		
+zig	app	zig		
+composer	package	php.packages.composer		
+disktree-bin	package	disktree		disktree
+fcitx5-chewing	nixos-option	i18n.inputMethod.fcitx5.addons = [ pkgs.fcitx5-chewing ]		
+fcitx5-chinese-addons	nixos-option	i18n.inputMethod.fcitx5.addons = [ pkgs.qt6Packages.fcitx5-chinese-addons ]		
+fcitx5-hangul	nixos-option	i18n.inputMethod.fcitx5.addons = [ pkgs.fcitx5-hangul ]		
+fcitx5-mozc	nixos-option	i18n.inputMethod.fcitx5.addons = [ pkgs.fcitx5-mozc ]		
+fcitx5-table-extra	nixos-option	i18n.inputMethod.fcitx5.addons = [ pkgs.fcitx5-table-extra ]		
+flatpak	nixos-option	services.flatpak.enable = true	GeForce NOW is in the flatpak selection; see nixarchy-apply	
+lib32-nvidia-utils	nixos-option	hardware.graphics.enable32Bit = true		
+lib32-vulkan-intel	nixos-option	hardware.graphics.enable32Bit = true		
+lib32-vulkan-radeon	nixos-option	hardware.graphics.enable32Bit = true		
+libyaml	package	libyaml		
+lsp-plugins-lv2	package	lsp-plugins		
+ollama	package	ollama	ollama-cuda and ollama-rocm exist too, for NVIDIA and AMD.	
+openssh	nixos-option	services.openssh.enable = true		sshd
+php-sqlite	php-extension	php.withExtensions (e: e.enabled ++ [ e.all.pdo_sqlite ])		
+rlwrap	package	rlwrap		
+ttf-bitstream-vera-mono-nerd	font	nerd-fonts.bitstream-vera-sans-mono		
+ttf-cascadia-mono-nerd	font	nerd-fonts.caskaydia-mono		
+ttf-firacode-nerd	font	nerd-fonts.fira-code		
+ttf-iosevka-nerd	font	nerd-fonts.iosevka		
+ttf-meslo-nerd	font	nerd-fonts.meslo-lg		
+ttf-victor-mono-nerd	font	nerd-fonts.victor-mono		
+umu-launcher	package	umu-launcher		
+xdebug	php-extension	php.withExtensions (e: e.enabled ++ [ e.all.xdebug ])		

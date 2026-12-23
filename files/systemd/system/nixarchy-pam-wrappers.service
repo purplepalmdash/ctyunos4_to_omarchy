@@ -1,0 +1,12 @@
+[Unit]
+Description=nixarchy PAM wrappers (setuid unix_chkpwd for closure pam_unix)
+Documentation=file:/usr/local/bin/nixarchy-pam-wrappers.sh
+Before=nixarchy-desktop.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/nixarchy-pam-wrappers.sh
+
+[Install]
+WantedBy=multi-user.target

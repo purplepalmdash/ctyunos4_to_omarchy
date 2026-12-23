@@ -1,0 +1,602 @@
+# 166 净机部署验证记录
+
+- 验证日期：2026-12-21（VM 内时钟 CST）
+- 目标机：`<target-ip>`（libvirt 域名 `<reference-domain>`）
+- 目标系统：CTyunOS 4 25.07（x86_64，内核 6.6.0-0001.ctl4），8C / 7G 内存 / 48G 盘
+- 部署用户：`vagrant`（uid 1000，wheel 组，`sudo -n` 免密）
+- 交付物：本仓库 `ctyunos-omarchy-online`（在线一键部署，omarchy 4.6.0 + 简体中文 fcitx5）
+- **硬约束：全程不得修改 vagrant 用户密码。** 本次验证只使用 `sudo -n` 与 ssh 密钥登录，
+  未执行任何 `passwd` / `chpasswd` / `usermod -p` 类操作；部署结束后可复核
+  `sudo grep -c '' /etc/shadow` 与部署前一致（见 §6 复核）。
+
+验证方式模仿一名运维工程师的真实部署过程：先探明机器底子，再把交付包推上去，
+按 stage 顺序执行，每步看输出、下判断、决定下一步；遇错先定位根因再改交付物，
+改完回灌仓库并提交，最后在净机上复跑全链路 + 起桌面 + 截图确认。
+
+---
+
+## 1. 摸底：这台机器是不是"干净"的
+
+先不碰系统，只看不写：
+
+```
+$ ssh vagrant@<target-ip> 'uptime; cat /etc/os-release | head -2; uname -m'
+ 12:58:37 up 2:03,  1 user,  load average: ...
+NAME="CTyunOS" VERSION="4 25.07" ...
+x86_64
+
+$ ssh vagrant@<target-ip> 'command -v nix || echo NO-NIX; pgrep -x Hyprland || echo NO-HYPR; ls -d /opt/omarchy 2>/dev/null || echo NO-OPT-OMARCHY; id; sudo -n true && echo SUDO-OK'
+NO-NIX
+NO-HYPR
+uid=1000(vagrant) gid=1000(vagrant) groups=1000(vagrant),10(wheel)
+SUDO-OK
+```
+
+结论：无 nix、无 Hyprland、无 `/opt/omarchy`、无 PAM 残留——**真正的净机**，
+适合做"从零部署"验收。（对比教训：249 当时被误当净机，实际跑着旧桌面；
+净机判定必须以 `pgrep -x Hyprland`、`/opt/omarchy`、`/etc/pam.d/omarchy-*` 三处为准。）
+
+磁盘余量 `44G` 可用、内存 7G，满足 Hyprland + Chromium 闭包的预算。
+
+## 2. 推送交付包
+
+宿主机与 VM 之间 rsync 不稳定（协议流中断），按惯例用 tar over ssh：
+
+```
+$ tar czf - --exclude .git ctyunos-omarchy-online \
+    | ssh vagrant@<target-ip> 'tar xzf - -C /home/vagrant'
+$ ssh vagrant@<target-ip> 'bash -n ctyunos-omarchy-online/deploy.sh && echo PUSH-OK'
+PUSH-OK
+```
+
+## 3. 逐 stage 部署实录
+
+### stage 00 前置检查 —— 一次通过
+
+```
+$ sudo -n ./deploy.sh
+[stage 00] wheel/sudo、磁盘、内存、target user 均 OK
+```
+
+### stage 10 安装 Nix —— 第一次断流，靠重试闭环
+
+`deploy.sh` 在后台跑（长任务不占交互会话）：
+
+```
+$ (setsid nohup sudo -n ./deploy.sh > /home/vagrant/deploy-166.log 2>&1 < /dev/null &)
+```
+
+观察日志：
+
+```
+downloading https://releases.nixos.org/nix/nix-2.36.1/nix-2.36.1-x86_64-linux.tar.xz
+ 36%  ...  curl: (18) Transferred a partial file
+/tmp/nix-install.sh: failed to download ...
+```
+
+判断：`releases.nixos.org` 从这台 VM 出网只有 35–75 KB/s，且两次在 36% / 49% 处断流。
+这不是脚本缺陷，是链路质量；交付物的 `10-nix.sh` 已内置 3 次重试（`sleep 5` 退避），
+正好覆盖这种"下一半断"的场景。于是**不改机器、不改脚本**，直接重跑：
+
+```
+$ (setsid nohup sudo -n ./deploy.sh --only 10 > /home/vagrant/deploy-166-s10b.log 2>&1 < /dev/null &)
+```
+
+第二次尝试（attempt 2）下载完整，installer 正常走完：创建 32 个 `nixbld` 用户、
+写 `/etc/nix/nix.conf`（substituters 前置清华 TUNA + cache.nixos.org）、开 linger。
+复核：
+
+```
+$ ssh vagrant@<target-ip> '/nix/var/nix/profiles/default/bin/nix --version && echo NIX-OK'
+nix (Nix) 2.36.1
+NIX-OK
+```
+
+### stage 20 装包 —— 第一轮全败，根因是瞬时竞争 + 我吞了 stderr
+
+全链路首跑时 stage 20 的 28 个包**每个 1–2 秒即报 failed**。手工单包复跑却卡了 6 分多钟，
+最后成功：
+
+```
+$ sudo -u vagrant -H env HOME=/home/vagrant ... nix profile add --accept-flake-config \
+    github:NixOS/nixpkgs/nixos-unstable#hello
+... copying path '/nix/store/...-hello-2.12.3' from
+    'https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store'...
+```
+
+两个结论：① flake 通道与 TUNA substitute 在这台机器上是通的；② 首跑的全败是
+**并发 nix 进程抢 flake 取锁**造成的瞬时失败（当时后台还有别的 stage/进程在跑），
+而我的循环把 stderr 丢进了 `/dev/null`，看不到真实报错。处置：
+
+1. 给 `20-packages.sh` 的失败分支加详情日志（`~/deploy-s20-detail.log`，留末 4 行），
+   以后净机排障不再靠猜；
+2. 等无并发窗口后单独复跑 stage 20。
+
+复跑结果：28 个包全绿，`/nix/store` 落到 4.9G，关键二进制齐：
+
+```
+[13:43:11] bin: chromium ok / foot ok / fcitx5 ok ...
+[13:43:11] stage 20 OK
+```
+
+（冷机首包要解 flake，约 7 分钟；之后每包走 substitute 是秒级。耗时拆解见 `docs/TIMINGS.md`。）
+
+### stage 30 下载 omarchy 树 —— 通过
+
+github 的 `v4.6.0.tar.gz` 冷取约 9 分钟（100–220 KB/s），`/opt/omarchy` 落盘，
+`.omarchy-version` = `4.6.0+ctyunos-overlay`。复跑时识别"tree already present"直接跳过，幂等成立。
+
+### stage 40 配置 —— 净机暴露三个真缺陷，逐一修掉
+
+**缺陷 A：`/etc/pam/environment` 目录不存在。**
+
+```
+stages/40-config.sh: 行 36: /etc/pam/environment: No such file or directory
+```
+
+249 上没暴露是因为它有历史残留目录；净机 CTyunOS 根本没有 `/etc/pam`。
+修法：`install -d /etc/pam` 再落空文件（提交 `579e162`）。
+
+**缺陷 B：`systemctl --user daemon-reload` 在无 bus 的净机上必死。**
+
+```
+Failed to connect to bus: No such file or directory
+```
+
+根因：linger 还没开，`/run/user/1000` 与用户总线不存在；而 `set -euo pipefail`
+让这一行直接终止 stage。修法（提交 `16adb62`、`17d07a1`）：stage 40 先
+`loginctl enable-linger`，再**轮询等待** `/run/user/$UID/bus` 出现（enable-linger 是异步的，
+裸等会竞态），之后才跑 `--user` 命令。
+
+**缺陷 C：`fc-cache` 不在 profile 里。** fontconfig 不在 28 包列表内，净机没有
+`fc-cache` 二进制。修法：列表补 `fontconfig`，stage 40 对 `fc-cache` 加 `[ -x ]` 守卫
+（缺失时降级为 WARN 而非崩溃）。
+
+修完后 stage 40 一次通过：
+
+```
+[14:08:49] PAM lock service written (linux-pam: /nix/store/xis1hbiys3hvswy166r05lsiffzvqz6f-linux-pam-1.7.3/lib/security)
+[14:08:49] units enabled (desktop will start on boot)
+[14:08:49] stage 40 OK
+```
+
+### stage 50 中文输入法 —— 一次通过
+
+fcitx5 拼音 profile、`environment.d/90-im.conf`（GTK/QT/XMODIFIERS 三件套）落盘。
+
+### stage 60 自检 —— PASS=19（修桌面缺陷后复跑为 PASS=21）
+
+```
+RESULT: PASS=19 FAIL=0
+```
+
+## 4. 起桌面：净机又暴露四个真缺陷
+
+`sudo systemctl start nixarchy-desktop.service` 首跑即败。按依赖链逐个定位：
+
+**缺陷 D：desktop unit `Requires=nixarchy-runtime.service`，但交付包里没有这个 unit。**
+249 能起桌面是因为 `/etc/systemd/system/` 里躺着旧部署残留的 runtime unit——
+交付物缺件，净机必炸。修法：交付包**新增** `files/systemd/system/nixarchy-runtime.service`
+（root 运行的 oneshot，负责把 `/run/opengl-driver` 指向 GL 驱动闭包），stage 40 安装并 enable，
+stage 60 增加对应检查项（检查数 19 → 21）。
+
+**缺陷 E：runtime unit 挂进 desktop 的 `ExecStartPre` 会 `Permission denied`。**
+desktop unit 带 `User=@USER@`，systemd 里**整个 unit（含 ExecStartPre）都降权运行**。
+修法：恢复 D 中独立 root unit 的形态（这也是参考机 249 的原始机制），desktop 只保留
+`Requires=`/`After=` 依赖。
+
+**缺陷 F：上游 `start-hyprland`（0.57.2 起是 C++ 二进制）在非 NixOS 上强制要求 nixGL。**
+
+```
+ERR from start-hyprland]: Nix environment check failed:
+Hyprland was installed using Nix, but you're not on NixOS. This requires nixGL to be installed as well.
+```
+
+参考机 249 的 Hyprland 是本地 dirty 构建、检查被改过，所以没暴露；净机取的是上游
+substitute（0.57.2），检查真实存在。二进制自带 `--no-nixgl` 旗标；VM 上闭包内 mesa
+足以出图，不需要 nixGL。修法：session 脚本仅在"非 NixOS 且 PATH 无 nixGL"时追加
+`--no-nixgl`，有 nixGL 的机器（如 nvidia 实机）保持上游行为。
+
+**缺陷 G：`CBackend::create() failed!`，journal 里是 MESA-LOADER 找不到 GBM 驱动。**
+
+```
+MESA-LOADER: failed to open dri: /run/opengl-driver/lib/gbm/dri_gbm.so:
+cannot open shared object file ... (search paths /run/opengl-driver/lib/gbm, ...)
+```
+
+根因：Nix 构建的 mesa 把 GL 栈的运行期路径硬编码在 `/run/opengl-driver`（NixOS 由系统提供）。
+净机 store 里没有 `graphics-drivers` 聚合闭包，但有 `mesa` 主输出（实测含
+`lib/gbm/dri_gbm.so` 与 `lib/dri/virtio_gpu_dri.so`）。修法：runtime unit 的探测顺序改为
+`*-graphics-drivers` → 回退 `*-mesa-[0-9]*`；包列表补 `mesa`。
+
+**缺陷 H：Hyprland 配置覆盖层报 `module 'hypr.monitors' not found`。**
+
+Hyprland 的 Lua 引导只把 XDG 配置目录放进 `package.path`，而 omarchy 的模块分布在
+`<tree>/config/` 与 `<tree>/default/` 两棵子树（`hypr.monitors`、`default.hypr.omarchy` 等）。
+修法：session 脚本导出
+`LUA_PATH="$TREE/config/?.lua;$TREE/default/?.lua;;"`（`;;` 保留 Lua 编译期默认值）。
+
+### 起桌面的最终状态
+
+```
+$ sudo -n systemctl start nixarchy-desktop.service
+$ pgrep -c -f "[H]yprland"
+1
+$ pgrep -x fcitx5
+<fcitx5 pid>
+$ readlink /run/opengl-driver
+/nix/store/xq7vx5p6n47gg3w1xl40933ki5pg0jzp-mesa-26.3.2
+$ sudo -n ./deploy.sh --only 60
+RESULT: PASS=21 FAIL=0
+```
+
+注意进程判活必须用 `pgrep -f "[H]yprland"`：Hyprland 的 `comm` 被截断成
+`.Hyprland-wrapp`，`pgrep -x Hyprland` 在净机上会给出假阴性（本轮就踩过一次）。
+
+视觉证据（QEMU monitor `screendump`，1280x800）：顶栏（工作区 1–5、时钟、托盘图标）
+与底部 dock 正常渲染；修复 H 之后实际重启用户会话重截的桌面无配置错误覆盖层：
+
+![166 净机修复后桌面（QEMU screendump，1280x800）](verification-desktop.png)
+
+## 5. 密码约束复核
+
+- 全程仅用 `ssh vagrant@…`（密钥）与 `sudo -n`；未改密码、未加新凭据。
+- 交付物全部脚本（`deploy.sh`、`stages/`、`lib/`、`files/`）grep 无任何
+  `passwd` / `chpasswd` / `usermod -p` / `useradd -p` 写密码操作（命中项仅为
+  overlay 脚本里只读的 `getent passwd`）。
+- 部署期间 `/etc/shadow` 的唯一写入源是 stage 10 创建 `nixbld` 系统账户的
+  `useradd`（追加锁定条目）；vagrant 行未被重写——部署后其口令字段仍为镜像
+  自带 yescrypt 哈希（`$y$j…`，老化字段 `0:99999`），且密钥登录与 `sudo -n`
+  全程可用，不依赖任何口令变更。
+- PAM 锁屏服务 `/etc/pam.d/omarchy-lock-password` 只引用 nix linux-pam 模块与
+  setuid `unix_chkpwd`，不触碰系统账户口令策略。
+
+## 6. 验证证据清单
+
+| 项 | 证据 | 结果 |
+|---|---|---|
+| stage 00/10/20/30/40/50 全通过 | `/home/vagrant/deploy-166*.log` | OK |
+| stage 60 自检 | `RESULT: PASS=21 FAIL=0` | 通过 |
+| Nix 2.36.1 在位 | `nix --version` | 通过 |
+| 闭包落盘 | `/nix/store` 4.9G，28 包入 profile | 通过 |
+| omarchy 树 | `/opt/omarchy/.omarchy-version` = `4.6.0+ctyunos-overlay` | 通过 |
+| PAM 锁屏 | `/etc/pam.d/omarchy-lock-password` 无 `@` 占位、5 处 pam_unix | 通过 |
+| Hyprland 进程 | `pgrep -f "[H]yprland"` 单实例稳定 >60s | 通过 |
+| quickshell / omarchy-shell | user journal 有 bar/dock 活动行 | 通过 |
+| fcitx5 | `pgrep -x fcitx5` 在位；IM 环境变量经 `import-environment` 注入 | 通过 |
+| GL 运行期路径 | `/run/opengl-driver -> mesa-26.3.2` | 通过 |
+| 视觉 | QEMU `screendump` 1280x800：顶栏 + dock 渲染正常 | 通过 |
+| 开机自启 | `nixarchy-desktop.service` / `nixarchy-runtime.service` enabled，linger=yes | 通过 |
+| vagrant 密码未变 | 脚本 grep 无写密码操作；vagrant 哈希字段仍为镜像原值 | 通过 |
+
+## 7. 缺陷与修复汇总（均已回灌仓库并提交）
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| A | stage 40 行 36 崩溃 | 净机无 `/etc/pam` 目录 | `install -d /etc/pam` 后再落文件 |
+| B | `Failed to connect to bus` | linger 未开即跑 `systemctl --user` | enable-linger + 等待 bus socket 轮询 |
+| C | `fc-cache` 缺失 | fontconfig 不在包列表 | 补包 + `[ -x ]` 守卫 |
+| D | `Unit nixarchy-runtime.service not found` | 交付包缺 runtime unit（249 靠残留掩盖） | 新增 root runtime unit 并纳入 stage 40/60 |
+| E | ExecStartPre `Permission denied` | `User=` 使整 unit 降权 | runtime 逻辑独立成 root unit |
+| F | start-hyprland nixGL 检查报错 | 上游 0.57.2 非 NixOS 强制 nixGL | 无 nixGL 时追加 `--no-nixgl` |
+| G | `CBackend::create() failed` + MESA-LOADER | mesa 运行期路径硬编码 `/run/opengl-driver` | runtime unit 回退 mesa 主输出；补 `mesa` 包 |
+| H | `module 'hypr.monitors' not found` 覆盖层 | Lua `package.path` 缺树内子树 | session 导出 `LUA_PATH`（config/ + default/） |
+| — | stage 20 首轮全败 | 并发 nix 抢 flake 锁 + stderr 被吞 | 失败详情日志 + 无并发窗口复跑 |
+
+## 8. 耗时与遗留
+
+- 冷机全链路主要耗时在 stage 10 的境外 installer 下载（含断流重试，约 2×10 min 量级）
+  与 stage 20 冷 flake 解包（约 7 min）；store 热或走镜像后其余阶段合计 < 2 min。
+  明细与缓解手段见 `docs/TIMINGS.md`。
+- 遗留（不阻塞本交付）：nvidia 实机需走 nixGL 路径（已按上游语义保留）；
+  `releases.nixos.org` 链路质量差，可用 `NIX_TARBALL_PREFIX` 指到内网镜像预取。
+
+**结论：166 净机从裸系统到"omarchy 桌面 + 中文输入法 + 锁屏组件 + 开机自启"
+全链路部署成功，stage 60 自检 PASS=21 FAIL=0，桌面渲染经 QEMU 截图确认；
+全程未修改 vagrant 密码。**
+## 开始菜单乱码根因（追加，12-21 晚）
+- `omarchy-shell` 的 `Commons/Style.qml` 以 `fc-match monospace` 解析界面字体；
+  裸 CTyunOS 解析到 Noto Sans CJK JP（无 Nerd PUA 字形）→ 菜单/顶栏图标豆腐块。
+- 修复：`files/fontconfig/monospace-nerd.conf`（pattern 级 prepend）安装到
+  `/etc/fonts/conf.d/99-monospace-nerd.conf`；验证 `fc-match monospace` →
+  `JetBrainsMonoNerdFont-Regular.ttf`（与参考机一致）。
+- 教训：fontconfig 内置 generic（monospace 等）不吃 `<alias><prefer>`；
+  CTyunOS `fonts.conf` 只 include `conf.d`，不读 `local.conf`。
+
+## 黑屏 / 菜单重启失败 / 主题缺失（追加，12-21 晚）
+- 黑屏 ≠ 渲染故障：grim 证实顶栏常驻；纯黑来自 ① 无主题壁纸 ② 空闲锁屏黑覆盖。
+  唤醒后（QMP sendkey）mean 0.005 → 0.134，jade-horse 壁纸上屏。
+- 主题：`assets/omarchy-backgrounds.tar.gz`（24 主题）由 stage 40 播种；
+  `omarchy-theme-set jade-horse` 设指针（需 jq，已入包清单）。
+- 菜单重启失败：polkitd 不热加载 rules.d；stage 40 现于装规则后 restart polkit；
+  `pkcheck -a org.freedesktop.login1.power-off` rc=0；`bash -x omarchy-system reboot`
+  实测真重启成功。
+- 观察项：`omarchy-launch-screensaver` 缺失（idle 127，优雅降级）。
+
+## 壁纸 WebP 解码与菜单浏览器启动（追加，12-21 晚）
+- 壁纸根因不是"缺设壁纸工具"：指针、播种均正常，但本 nixpkgs 快照的 Qt
+  （quickshell 0.3.2 对 qtbase 6.12.1）**没有 imageformats 插件**
+  （store 里只有 `qtbase-…-only-plugins-qml`，无 webp 插件），
+  shell 日志每数秒刷 `QML Image … Error decoding: …webp: Unsupported image format`
+  → 有指针也渲染不出。
+- 修复（stage 40，提交 `e2e556a`）：`libwebp` 入包清单；播种后以 `dwebp`
+  把全部 webp 壁纸转 png（实测转换 81 个，余 0）并删除 webp 原件；
+  指针悬空时自动 repair。png 为 Qt 内建格式，无需插件。
+- 浏览器根因：`omarchy-launch-browser` / `omarchy-cmd-default-browser`
+  经 XDG data dirs + mimeapps.list 解析默认浏览器；nixpkgs 的条目叫
+  `chromium-browser.desktop` 且位于 `~/.nix-profile/share/applications`
+  （不在 XDG_DATA_DIRS），`xdg-settings set` 在本机静默失败
+  （`~/.config/mimeapps.list` 根本不存在）→ Exec 为空 → 菜单点击无声失败。
+  Chromium 本体一直装好且可手启。
+- 修复（stage 40）：写用户级 `~/.local/share/applications/chromium.desktop`
+  （绝对路径 Exec）+ 显式注册 `x-scheme-handler/http(s)=chromium.desktop`。
+  实测 `omarchy-cmd-default-browser` → `chromium.desktop`（rc=0），
+  `omarchy-launch-browser` rc=0、chromium 进程 13 个。
+- 复验（deploy-parity4.log，17:57:54）：`RESULT: PASS=25 FAIL=0`（新增 4 项：
+  chromium.desktop / handler / 指针可解析 / 无 webp 残留）；
+  redeploy 后 shell 日志 `Unsupported image format` 计数 0；
+  转换前后帧缓冲 mean 0.005 → 0.484、std 0.017 → 0.26（jade-horse 上屏）。
+- 复验后机器停在 idle 锁屏（`dpmsStatus: 0`、`solitaryBlockedBy: session lock`）
+  属正常行为；控制台密码非 vagrant，解锁留给操作者人工验证。
+
+## 锁屏 PAM / 菜单浏览器 / shadow 约定（追加，12-21 夜，parity5）
+用户复验报告：菜单出现两个 Chromium 且都打不开；锁屏密码_again_失败。
+回溯旧账（PROGRESS 记录33-36 / modifications 修复22-23 / MEMORY sendkey 条目）后
+确认三处"从 0 重建时丢掉/写坏"的旧坑：
+1. **PAM 模块路径双段**：stage 40 的 `store1 '*-linux-pam-*/lib/security'` 已含尾段，
+   模板又拼 `/lib/security/` → 生成 `…/lib/security/lib/security/pam_unix.so`（不存在）
+   → 锁屏任何密码都失败。213/236 验证过的 delivery 模板是单段。修复：模板改
+   `@LINUX_PAM@/pam_*.so`。实证：修复后 journal 出现 `pam_unix(omarchy-lock-password:auth)`
+   行（模块加载成功、哈希比对执行）；错误密码得到正确的 authentication failure。
+2. **修复22 未搬**：166 的 /etc/shadow 为 000 root:root、无 shadow 组（198：640
+   root:shadow、用户在组）。stage 40 现建组、改 640、`usermod -aG shadow`；
+   **密码哈希未动**（仍为镜像原初 `$y$j9T$…` yescrypt）。
+3. **菜单浏览器双条目 + 静默失败**：
+   - 系统 gtk-launch 在 CTyunOS 上是断的：系统 glib2 不携带 gtk3 要拉起的
+     `gio-launch-desktop`（rpm -ql 无 libexec）→ 菜单点击 rc=3 无声。198 靠
+     NixOS system-path 把 glib libexec 该二进制链进 bin 才正常。修复：`gtk3`+`glib`
+     入包清单，nix gtk-launch 经 PATH 序遮蔽系统版。实证：`uwsm-app -- gtk-launch --
+     chromium-browser.desktop` → hyprctl clients 出现 class=chromium-browser 窗口。
+   - 重复条目：上一轮自写的用户级 chromium.desktop 与 profile 的
+     chromium-browser.desktop 并存 = 菜单两行。198 恰有一行（chromium-browser.desktop）。
+     修复：删除自写条目，mimeapps handler 迁移到 chromium-browser.desktop。
+- 菜单 action 全量扫描：71 个首词仅 `dell-xps-touchpad-haptics`（硬件条件项）不可解析，
+  其余全部可解析——与 198 对齐。
+- stage 60：30 检查 `RESULT: PASS=30 FAIL=0`（parity5 后 --only 60 复跑）。
+  另修两个 chk 写法 bug：单引号 bash -c 内层取不到未导出的 $HOME_U（误报 FAIL）；
+  管道写在 chk 外会 grep 到 chk 自身输出（误报 PASS）。
+- 锁屏终态：机器停在锁屏。sendkey（human-monitor-command 键名式）可达 PAM，
+  但 166 vagrant 哈希为镜像原初、非 "vagrant"（213/236 的 vagrant 是当时设的测试密码；
+  166 明令不得改）。**最后一步解锁请用操作者自己的密码验证**：机制已证到哈希比对。
+
+## 参考机应用菜单集对齐（追加，12-21 夜，parity6）
+
+操作者：`vagrant`（操作者本人身份复核）。机器：166。commit `9f5b850`。
+
+**背景**：198 菜单有 32 条 `.desktop`，166 此前只有系统自带条目。对照
+`delivery/files/home/vagrant/.local/share/applications`（aarch64 线已验证）
+与 198 实机：条目集合**完全一致**（198 多出的 `mimeinfo.cache` 是自动生成）。
+
+**移植**：`files/applications/` 收 30 条（跳过 teleagent——198 上该条目本身
+就是死的、x86 无源；aether url-handler——硬编码 store 路径、快照无此包），
+stage 40 循环安装并计数；`btop` 入 package-list（198 走 nixpkgs）。
+
+**实证（parity6，`RESULT: PASS=33 FAIL=0`）**：
+- `desktop entries: 30 app menu entries installed (reference parity set)`；
+  166 实数 30，198 实数 32，差额 = teleagent + aether（已记录跳过）。
+- `btop installed` PASS；`[37/37] btop ok`。
+- 抽 **Bilibili** 走完整菜单链路 `uwsm-app -- gtk-launch -- Bilibili.desktop`：
+  `hyprctl clients` 出现 `class: chrome-www.bilibili.com__-Default`、
+  标题 `哔哩哔哩 (゜-゜)つロ 干杯~-bilibili` —— webapp 链路（tree 脚本
+  omarchy-launch-webapp → chromium app 模式）在 166 上通。测试窗口已清理。
+- 截图 `/tmp/166-bili2-v.png`：锁屏界面，模糊 jade-horse 壁纸正确渲染。
+- 顺手修 stage 60 第三个 chk 引号假过（`bash -c '! find …'` 单引号看不见
+  未导出 HOME_U）→ 改外层替换写法；新检查数 33。
+
+**遗留**：菜单全量点击验收仍待操作者肉眼过一遍（条目集合与已验证的
+aarch64 线一致，风险低）。
+
+## 中文界面（追加，12-21 夜，parity6 后补）
+
+操作者要求"默认中文界面"。调查：系统 locale 与会话 LANG 本已 zh_CN.UTF-8；
+英文面只剩菜单 chrome。**上游 omarchy 自带 i18n**：`Menu.qml` 读
+`~/.config/omarchy/language`（omarchy-language 工具拥有），目录
+`default/i18n/<code>/menu.json` 按 id 覆盖默认行；tarball 含 **zh-CN**（493 条）。
+官方收尾子命令 `omarchy-language seed zh-CN`：写语言文件 + uwsm env.d
+（LANG=zh_CN.UTF-8），不覆盖用户选择，缺配套字体走 `|| echo` 兜底，幂等。
+
+- 先试过手抄译表 sed 228 处（已回退：jsonc 恢复上游原文、TSV 删除）——
+  官方机制严格更优（上游维护、覆盖全、含 root=前往 等）。
+- 实证链：language 文件 = `zh-CN`；catalog 在；会话重启后菜单按 catalog 渲染；
+  `--only 40` 复跑 seed 早退（幂等）；`--only 60` **PASS=36 FAIL=0**
+  （新增：language=zh-CN / catalog present / uwsm env.d LANG）。
+- 截图 `/tmp/166-zhmenu2-v.png`（菜单唤起 rc=0）留待操作者肉眼确认；
+  本轮 OCR MCP 超时、本地无 tesseract，未做文字复核。
+- 提交：785652b。
+
+## 输入法实测与断点（追加，12-21 夜，parity6 后补二）
+
+操作者质疑"好像没有做输入法"。实测链（全文本证据 + 一张截图）：
+- fcitx5 在跑：进程活、`omarchy-fcitx5.service` active、会话环境
+  GTK/QT_IM_MODULE=fcitx + XMODIFIERS 齐、profile `DefaultIM=pinyin`、
+  `fcitx5-remote` 返回 active。交付里一直有（stage 50 + 包清单）。
+- 但 QEMU 敲 pinyin 进菜单搜索框 = 原文拉丁字母、无候选窗（截图 /tmp/im-type-v.png）。
+  根因两条：
+  1. **quickshell 的 Qt 是裁剪自定义构建**（store 里 qtbase-6.12.1 无 plugins/
+     目录；快照无 fcitx5-qt 包）→ Qt 面（菜单/栏）加载不到 IM 模块。记为已知限制。
+  2. **chromium 跑原生 Wayland**（ss 查 X11-unix 连接 = 0）→ XIM 路不通，
+     原生 IME 桥要 `--enable-wayland-ime`。
+- 修复（88f6b17）：用户级 `chromium-browser.desktop` override（同 id；
+  desktop-entries.sh 先收用户目录、跳过已占 id → 菜单仍恰一行），Exec 插
+  `--enable-wayland-ime`，幂等。stage 60 → **PASS=37 FAIL=0**；
+  实进程 cmdline 含 flag 实锤。GTK 面（fcitx5-gtk）与 XWayland/XIM 面应保持可用。
+- 待办：下轮用截图实证 chromium 内中文候选窗；quickshell 面若也要中文输入，
+  需把 fcitx5-qt 源码入 assets 并针对裁剪 qtbase 构建（独立任务）。
+
+## 拼音引擎缺失根因与修复（追加，12-21 夜，parity6 后补三）
+
+操作者要求"默认中文输入"。追查"没有候选"的根因，**不是配置、是包缺失**：
+- 重启 fcitx5 后 journal 只有 `Found 758 input method(s) in addon keyboard`，
+  **无 pinyin addon**，且 `E… sharedlibraryloader.cpp:92] Could not locate
+  library libpunctuation.so`。确认 /nix/store 无任何 `*chinese-addons*`、
+  `~/.nix-profile/lib/fcitx5/inputmethod/` 不存在、profile 的 fcitx5 是**主包**
+  （ELF，非 wrapper）。`fcitx5-with-addons` 的 `addons ? [ ]` 默认空。
+- 修复两处（均走官方机制）：
+  1. `files/package-list.txt` 增 `qt6Packages.fcitx5-chinese-addons`（38 attrs），
+     `--only 20` 复跑装出 `fcitx5-chinese-addons-5.1.14`；profile 把 addons
+     **平铺合并**进 `~/.nix-profile/lib/fcitx5/`（22→29 个 .so，含
+     libpinyin/libcloudpinyin/libpunctuation 等）。
+  2. 读上游 `with-addons.nix` 得官方机制 `FCITX_ADDON_DIRS`，在
+     `omarchy-fcitx5.service.tmpl` 增
+     `Environment=FCITX_ADDON_DIRS=@HOME@/.nix-profile/lib/fcitx5`。
+     实证 store 目录(22 .so) ⊂ profile 目录(29 .so)，`comm -23` 零缺失 → 安全。
+- 实证：手动 render+install+restart 后新进程加载 **pinyin/cloudpinyin/punctuation/
+  unicode/quickphrase**，无 "Could not locate" 报错；`fcitx5-remote`=1；
+  profile `DefaultIM=pinyin`。stage 60 新增 2 检查 → 预期 PASS=39。
+
+## 组字断点（诚实记录，12-21 夜）
+
+清锁（重启用户会话）后在 chromium 实测敲 `nihao`：**地址栏提交的是原文拉丁
+`nihao`**，下拉是 chromium 自带中文联想（你好/你好，李焕英…），**并非 fcitx5
+候选窗** → 原生 Wayland 组字仍未接通。chromium 实进程带 `--enable-wayland-ime`
+（实锤），fcitx5 active、waylandim 已加载，但 journal 无任何 text-input 客户端
+绑定。结论（**已核实并修正，12-21 夜**）：`nix shell wayland-utils -c wayland-info`
+实证 Hyprland **暴露** `zwp_text_input_manager_v1`(name20)/`v3`(name21)/
+`zwp_input_method_manager_v2`(name28) —— **服务端支持存在**，此前"合成器不路由
+c text-input"的判断错误（符号匹配证据太弱）。真正断点在 **fcitx5 侧**
+（waylandim 是否绑定 input_method_manager / 当前激活 IM 是否 pinyin），待查。
+**不夸大**：拼音引擎已正确安装并加载（本轮修复），但"浏览器内打中文"尚不通；
+合成器不是瓶颈。
+
+**已打通（12-22，用户实机确认）**：Chrome 内打中文正常。真根因＝fcitx5 插件发现
+读 XDG_DATA_DIRS 各目录 share/fcitx5/addon/*.conf（非扫 .so），仅 FCITX_ADDON_DIRS
+不够；unit 显式设 XDG_DATA_DIRS 后自足、不依赖会话 env。debug 实证 loadAddon()
+with pinyin/pinyinhelper/cloudpinyin/punctuation + waylandim 绑定
+input_method_v2/virtual_keyboard_v1。stage 60 → PASS=40，提交 babb42d。
+
+## 补充（记录49）：首部署锁屏解锁失败根因与修复
+
+首部署后第一次锁屏用正确密码解锁失败、重启后才正常：锁屏认证在 quickshell
+进程内以桌面用户跑 PAM，`pam_unix` 经 shadow 组读 `/etc/shadow`（640 root:shadow）；
+补充组在 exec 时冻结，而 user manager 由 stage 10 的 enable-linger 拉起、早于
+stage 40 的 `usermod -aG shadow`，故首部署会话一生缺 shadow 组、认证必失败；
+重启后 manager 以新组集重 exec 才正常。`acf3af4` 在收尾 kick 前比较 live manager
+组集与 `id -G`，stale 时重启 `user@UID` + `nixarchy-desktop` 一次。179 上以
+"gpasswd -d → restart manager → 加回 → restart desktop" 复现首部署态，
+修复后 quickshell 组集恢复含 shadow（30001），`--only 60` PASS=40 FAIL=0。
+
+## 记录49 补充3（12-23）：kick 竞态修复与解锁实测
+`25ecd08` 修 kick 两竞态：oneshot desktop 单元 `start` no-op（改 `restart`、仅无
+Hyprland 时触发）；重启 user manager 后轮询旧 manager 退出再触发（≤90s 宽限窗口）。
+179 实测：远程触发锁屏（journal 链完整），用户输密码见星号、提交解锁回桌面成功。
+注：该会话诞生于用户 reboot 之后；首部署端到端确认留待下一次归零轮。
+认证失败只写屏幕不写 journal，成功写 `unlocked` 事件。
+
+## 记录49 补充4（12-23）：锁屏解锁失败真根因 = 缺 NixOS 专有 helper 路径
+证据链（179，持久 journal + 无头探针）：
+- 无头探针（nix gcc 编译、链 nix libpam 1.7.3、密码走 stdin）以**正确密码**复现
+  同样失败 ⇒ 与锁屏 UI、输入路径、用户组无关。
+- nix libxcrypt 4.5.2 直接 crypt() 比对 shadow 哈希 match=1 ⇒ 密码、哈希、
+  crypt 库全对。
+- 单行 `auth required` 栈返回 9（PAM_AUTHINFO_UNAVAIL）；对照 v1.7.3 源码：
+  pam_unix 对 shadow 用户**总是**委托 helper `unix_chkpwd`，execve 失败时子进程
+  `_exit(PAM_AUTHINFO_UNAVAIL)` ⇒ 9 即 exec 失败签名。
+- `pam_unix.so` 内字符串：helper 路径硬编码为 **/run/wrappers/bin/unix_chkpwd**
+  （NixOS security.wrappers 开机产物）；CTyunOS 无此路径。
+- 交付双缺陷：`nixarchy-pam-wrappers.sh` glob 找 `bin/unix_chkpwd`（x86 实在
+  `sbin/`）恒失败；stage 40 只 enable 单元不当场执行 ⇒ 当次开机永不安装。
+修复：脚本 sbin/bin 双 glob；stage 40 daemon-reload 后立即执行；stage 60 新增
+`pam chkpwd wrapper installed` 检查。179 修复后 wrapper 为 4111 setuid root，
+探针对真实栈 AUTH=0。
+附带更正与噪声源：PAM 认证在 `omarchy-shell` 子进程
+（quickshell.service.pam.subprocess）而非 quickshell 主进程内，再委托 setuid
+helper（此前"in-process PAM"表述作废）；Hyprland 不占 tty（仅 DRM+evdev）、
+getty 独占 tty1 并行读输入 ⇒ 密码串会同时出现在 tty1 login 用户名字段
+（journal 噪声，非失败原因）。
+待办：用户实机解锁确认；密码曾泄露进 journal（tty1 faillock），测毕建议轮换。
+
+记录49 补充4 收尾（12-23 14:22）：用户实机确认解锁成功；journal 实证
+`omarchy lock ...T06:22:27Z unlocked`；wrapper 4111 setuid root 就位、
+nixarchy-pam-wrappers.service enabled（每次开机刷新）。**首部署锁屏解锁
+问题（记录49）至此闭环。**
+
+## 记录49 补充5：磁盘重置后新代码全量首部署（12-23 14:30–14:45）
+
+用户重置 179 磁盘后（boot 14:29，无 /nix、无 shadow 组、44G 空闲），推
+`6cbca31`+`87e9533` 树（md5 两侧一致），后台全量 `deploy-fresh5.log`：
+**RESULT: PASS=41 FAIL=0**（检查数 40→41，新增 "pam chkpwd wrapper installed"
+PASS —— stage 40 当场装好 wrapper，首部署不再需要人工补救）。
+kick 正常：stale-group 自愈一次 → Hyprland up。wrapper = 4111 setuid root。
+锁屏已触发，待用户实机输入密码做最终确认。
+
+补充5 收尾（12-23 14:49）：journal 实证 `omarchy lock ...T06:49:29Z unlocked`，
+用户实机解锁成功。**磁盘重置后的新代码首部署全链路闭环：PASS=41 + 锁屏解锁成功。**
+
+## 记录50：桌面音频 + vim（12-23 15:46，179 实测 PASS=44 FAIL=0）
+
+**音频根因**：部署只装了 pipewire/wireplumber 包并拷贝了用户单元，但
+(a) 缺 `pipewire.socket`/`pipewire-pulse.socket`（pipewire.service
+`Requires=` 之，缺 socket 必启动失败）；(b) 单元从未 enable/start；
+(c) 会话脚本不拉音频守护。上游 omarchy 的音频实现 = 这三个**用户级**服务
+（见 /opt/omarchy/bin/omarchy-restart-audio）+ wireplumber conf.d 微调 +
+shell audio 面板（wpctl）。照搬：补 socket 单元（nixpkgs 原样）、stage 40
+enable+start 音频图 + 移植上游 bluetooth-a2dp wireplumber 微调到
+~/.config/wireplumber、会话脚本每次登录启动音频图。
+**vim**：package-list 追加；stage 60 +3 检查（vim installed / audio user units
+installed / audio services active），检查数 41→44。
+**179 实测**：stage 20 vim ok；is-active = active active active；wpctl 连上
+pipewire 1.6.12（VM 无声卡无 sink，属预期；RTKit 告警为无 rtkit 的无害回退）；
+stage 60 **PASS=44 FAIL=0**。真机有声卡后应有 sink 出声，待用户实机验收。
+
+记录50 附：GitHub Issue 流程已走完 —— #1（vim）、#2（桌面无音频照搬上游）
+于 2026-12-23 创建，附实现/测试证据评论后关闭（实现 commit `477255a`，
+快照 `d308eb4`；测试机 PASS=44 FAIL=0）。
+
+## 记录51：一键卸载 revert_to_ctyunos.sh（12-23 17:18，179 实测）
+
+deploy.sh 的精确逆操作，10 秒跑完。179 实测归零证据：
+- 单元：list-unit-files 匹配 nixarchy/wireplumber/pipewire = **0**
+- 路径：/opt/omarchy、/nix、/opt/nixpkgs-src、~/.nix-profile、/run/wrappers、
+  /etc/pam.d/omarchy-lock-password 全部不存在
+- 登录：get-default = multi-user.target；getty@tty1 enabled
+- 进程：Hyprland/quickshell = 0；linger 已关；vagrant 组只剩 wheel
+- nixbld0..31 与 nixbld 组已删
+- **幂等**：二次运行 rc=0
+- 不动项（有意）：GRUB/内核/OS、用户密码、持久 journal、组定义（只退成员）
+- revert 后已后台重跑 deploy.sh 验证 revert→redeploy 循环（deploy-after-revert.log）
+
+记录51 收尾（17:29）：revert→redeploy 循环闭环——卸载归零后裸机重部署
+**PASS=44 FAIL=0**，kick 正常、Hyprland 在跑（deploy-after-revert.log）。
+
+记录51 补充：交付包补"离线资产使用指南" docs/OFFLINE-ASSETS.md（部署前校验、
+逐 stage 消费方式与缺件真实行为、网络依赖矩阵与全离线两法、换版姿势表、
+失败签名表、agent 清单）；README/QUICKSTART/AGENT-DEPLOY/assets/README 四处加指针。
+
+记录51 补充2：用户手工跑报"assets 无效、改用网络"。**真根因（179 现场抓到的，非推断）**：
+官方 Nix 安装器遇到残留备份文件 `/etc/profile.d/nix.sh.backup-before-nix` 已存在就
+**中止**（"I back up shell profile/rc scripts ... but the latter already exists"），
+stage 10 随即静默回退网络安装——**assets 本身完好**（本地与 179 的 sha256 全 OK）。
+残留来源＝此前装过 nix（第一次安装会把 nix.sh 备份成 .backup-before-nix），而
+**revert 当时不删 nix 的 shell 钩子与备份**，故 revert→再部署必踩。
+我先前"用户跑的是不含 assets 的 git 快照"只是**次要可能**，不是本次根因——更正。
+
+加固+修复（均实测）：
+- deploy.sh 启动即 `audit_assets`：逐项资产→stage；缺件 WARN 指向 OFFLINE-ASSETS.md；
+  sha256 不符 **FATAL 停止**（ASSET_STRICT=0 可越）；`--require-assets` 缺件也停
+- stage 10：备份清理由硬编码列表改为 `find /etc -maxdepth 3 -name "*backup-before-nix*"`
+  全扫；/nix 不存在时删孤儿 `nix.sh`/`nix.fish`
+- revert：删 nix 钩子+备份（目标缺失时从备份**还原**原文件）+ /root 下 nix profile 目录
+
+179 重跑全链路证据（deploy-fresh8.log，18:22–18:30）：audit 四行 OK + `checksums: all match`
+→ `Nix installed from bundled asset` → `nixpkgs ref: path:/opt/nixpkgs-src` →
+`themes: seeded 24 theme background dirs from bundle` → **PASS=44 FAIL=0**、kick 正常。
+同期网络采样（netsample.log）：对端 123 次 = 101.6.15.130（TUNA，stage 20 二进制）、
+63 次 = 本地虚拟网域网关（我们的 ssh 对端）；11 次 151.101.1.91（cache.nixos.org 兜底）、
+1 次 github（stage 00 连通性探测，非下载）。
+**新发现（诚实记录）**：运行期桌面自身产生海外请求——wttr.in(5.9.243.187)、
+geocoding-api.open-meteo.com(202.61.206.6)、Cloudflare(104.18.2.204)，来自 omarchy
+shell 的天气/定位小组件，与部署下载无关；若要"运行期也零海外"需另案处理。
+
+排障新纪律：杀过的网络安装器可能留活子进程继续装 nix（本轮就被它污染了一次"归零"验证）——
+宣告裸机前必须 `pgrep -af "nix[-]install|nix[-]binary"`；`pgrep -f` 模式会匹配到自己的
+ssh 命令行并自杀（本轮踩过），一律用括号技巧。

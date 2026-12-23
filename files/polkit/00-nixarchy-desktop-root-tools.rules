@@ -1,0 +1,29 @@
+// nixarchy desktop: root tools launched from the desktop menu (hardware overview,
+// tuned GUI) and pkexec in general. Same rationale as 49-nixarchy-desktop-power.rules:
+// the desktop runs under user@1000 (linger), no active logind seat session, so
+// admin auth would demand an interactive agent that does not exist here. The wheel
+// user already has NOPASSWD sudo on this VM, so granting pkexec to wheel adds no
+// privilege beyond what is already delegated.
+// Ordering note: keep the 00- prefix so this rule loads BEFORE
+// 49-polkit-pkla-compat.rules, whose rule hands every check the
+// pkla-check-authorization verdict.
+// gtk-lshw needs TWO authorizations: (1) pkexec elevates the user (subject=wheel,
+// generic org.freedesktop.policykit.exec); (2) the elevated gtk-lshw process
+// (subject=root, no logind session) pkexecs the lshw collector binary itself
+// (generic exec again). Root is already fully privileged, so allowing root's
+// generic exec adds nothing; the wheel leg is what matters.
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.ezix.lshw.gui.pkexec.run") {
+        return polkit.Result.YES;
+    }
+    if (action.id == "org.freedesktop.policykit.exec") {
+        if (subject.isInGroup("wheel") || subject.user == "root") {
+            return polkit.Result.YES;
+        }
+    }
+    if (action.id.indexOf("com.redhat.tuned.") == 0) {
+        if (subject.isInGroup("wheel")) {
+            return polkit.Result.YES;
+        }
+    }
+});

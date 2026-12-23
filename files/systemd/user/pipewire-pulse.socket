@@ -1,0 +1,13 @@
+[Unit]
+# PORTABLE: verbatim port of the nixpkgs pipewire-pulse user socket unit;
+# keeps the PulseAudio compatibility API at /run/user/$UID/pulse/native.
+Description=PipeWire PulseAudio
+ConditionUser=!root
+Conflicts=pulseaudio.socket
+
+[Socket]
+Priority=6
+ListenStream=%t/pulse/native
+
+[Install]
+WantedBy=sockets.target

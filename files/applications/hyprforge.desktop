@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Nixarchy Hyprland Settings
+GenericName=Hyprland Studio
+Comment=Customize Hyprland: gaps, borders, colors, blur, shadows, animations, app rules and profiles
+Exec=omarchy-shell shell toggle nixarchy.hyprlandsettings {}
+TryExec=omarchy-shell
+Icon=/home/vagrant/.config/omarchy/plugins/nixarchy.hyprlandsettings/icon.svg
+Terminal=false
+StartupNotify=false
+Categories=Settings;DesktopSettings;
+Keywords=nixarchy;hyprforge;settings;hyprland;omarchy;gaps;blur;opacity;animations;rounding;shadow;border;theme;window;rules;
+X-Hyprforge-Managed=true

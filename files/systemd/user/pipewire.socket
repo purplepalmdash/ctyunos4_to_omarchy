@@ -1,0 +1,13 @@
+[Unit]
+# PORTABLE: verbatim port of the nixpkgs pipewire user socket unit; listen
+# paths must stay in sync with pipewire.service's daemon expectations.
+Description=PipeWire Multimedia System Sockets
+ConditionUser=!root
+
+[Socket]
+Priority=6
+ListenStream=%t/pipewire-0
+ListenStream=%t/pipewire-0-manager
+
+[Install]
+WantedBy=sockets.target

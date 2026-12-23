@@ -1,0 +1,12 @@
+[Desktop Entry]
+NoDisplay=true
+Name=LSHW
+Comment=HardWare LiSter
+Comment[fr]=Listeur de matériel
+Comment[es]=Listar equipamiento
+Categories=GTK;System;
+Icon=gtk-lshw
+Exec=/usr/bin/lshw-gui
+Type=Application
+Terminal=false
+Encoding=UTF-8

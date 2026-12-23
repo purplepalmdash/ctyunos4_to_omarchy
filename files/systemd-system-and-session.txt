@@ -1,0 +1,75 @@
+[Unit]
+Description=nixarchy desktop on CTyunOS (trigger user session)
+After=nixarchy-runtime.service network.target
+Requires=nixarchy-runtime.service
+
+[Service]
+User=vagrant
+Environment=XDG_RUNTIME_DIR=/run/user/1000
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'for i in $(seq 1 30); do systemctl --user start nixarchy-user-session.service && exit 0; sleep 2; done; exit 1'
+
+[Install]
+WantedBy=multi-user.target
+===SESSION===
+#!/usr/bin/env bash
+# nixarchy desktop session on CTyunOS.
+# Runs inside the systemd *user* manager (nixarchy-user-session.service),
+# mirroring the NixOS reference: sddm/uwsm -> user session -> Hyprland,
+# with pipewire/fcitx5/owed/crash-watch etc. as graphical-session user units.
+set -uo pipefail
+export XDG_RUNTIME_DIR=/run/user/1000
+export OMARCHY_PATH=/nix/store/ixr5nrldsqsbl3s5ihk5617p34ycg57h-nixarchy-omarchy-tree
+export PATH="$OMARCHY_PATH/bin:/nix/store/pd16sbjyq3wwkzv035plprbq9v0l8l65-hyprland-guiutils-0.2.2+date=2026-10-27_d038577/bin:/nix/store/3nwh1w45y1ivc1nlwh48my8gkzrvsh39-nixos-system-nixos-27.05.20261201.c555305/sw/bin:/nix/store/b71pp6v8i9v6cjv6d3qnhbsb29p73bcz-nodejs-24.22.3/bin:$PATH"
+# 修复27: mise shims（nixarchy-mise-tool 装的语言工具链）进会话 PATH
+[ -d "$HOME/.local/share/mise/shims" ] && export PATH="$HOME/.local/share/mise/shims:$PATH"
+export LIBSEAT_BACKEND=noop
+export XDG_CURRENT_DESKTOP=Hyprland
+export XDG_SESSION_DESKTOP=Hyprland
+export XDG_SESSION_TYPE=wayland
+export XDG_DATA_DIRS="$HOME/.nix-profile/share:/run/current-system/sw/share:/usr/local/share:/usr/share"
+
+HYPR=/nix/store/d815kwcmmviq8yx2qkhna33dr96cgb97-hyprland-0.57.0+date=2026-12-08_dirty/bin/start-hyprland
+"$HYPR" -- --config /nix/store/33mhn4vjyvgfq8z43rkvykq490k9wbcs-omarchy-4.6.0/share/omarchy/config/hypr/hyprland.lua &
+HYPR_PID=$!
+cleanup() { kill "$HYPR_PID" 2>/dev/null || true; }
+trap cleanup EXIT TERM INT
+
+# wait for the wayland socket to appear
+WL=""
+for _ in $(seq 1 60); do
+  WL=$(ls -t "$XDG_RUNTIME_DIR"/wayland-* 2>/dev/null | head -1)
+  [ -n "$WL" ] && break
+  sleep 0.5
+done
+if [ -n "$WL" ]; then
+  export WAYLAND_DISPLAY=$(basename "$WL")
+  HIS=$(ls -t "$XDG_RUNTIME_DIR/hypr" 2>/dev/null | head -1)
+  [ -n "$HIS" ] && export HYPRLAND_INSTANCE_SIGNATURE="$HIS"
+  systemctl --user import-environment WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE \
+    XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE OMARCHY_PATH PATH XDG_DATA_DIRS || true
+fi
+
+# user session graph: pipewire, pipewire-pulse, wireplumber, fcitx5,
+# omarchy-crash-watch, omarchy-sleep-lock, owed, hyprchromad, recover-monitor.
+# Started only after the env import: some units gate on
+# ConditionEnvironment=HYPRLAND_INSTANCE_SIGNATURE / wayland-session-waitenv.
+systemctl --user start graphical-session.target || true
+
+wait "$HYPR_PID"
+===FCITX===
+conf
+config
+profile
+[Groups/0]
+Name=Default
+Default Layout=us
+DefaultIM=keyboard-us
+
+[Groups/0/Items/0]
+Name=keyboard-us
+Layout=
+
+[GroupOrder]
+0=Default

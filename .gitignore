@@ -1,0 +1,10 @@
+# transient / build artifacts
+*.log
+result
+.direnv/
+node_modules/
+*.qcow2
+*.tmp
+.DS_Store
+assets/
+
