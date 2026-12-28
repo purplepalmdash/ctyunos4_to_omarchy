@@ -1,0 +1,15 @@
+[Unit]
+Description=nixarchy runtime prep (/run/opengl-driver for Nix-built mesa)
+DefaultDependencies=no
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Nix-built Hyprland/mesa look for their GL stack under /run/opengl-driver
+# (a NixOS system normally provides it). Point it at the graphics-drivers
+# closure when present, else at the plain mesa store output.
+ExecStart=/bin/sh -c 'gd=$(ls -d /nix/store/*-graphics-drivers 2>/dev/null | sort -V | tail -1); [ -z "$$gd" ] && gd=$(ls -d /nix/store/*-mesa-[0-9]* 2>/dev/null | sort -V | tail -1); [ -n "$$gd" ] && ln -sfn "$$gd" /run/opengl-driver || true'
+
+[Install]
+WantedBy=multi-user.target

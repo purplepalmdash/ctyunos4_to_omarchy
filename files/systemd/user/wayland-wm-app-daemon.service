@@ -1,0 +1,17 @@
+[Unit]
+# PORTABLE: ExecStart 已 glob 化（架构中性重建）；其余内容须与 delivery/files 快照保持同步。
+Description=Fast application argument generator
+Documentation=man:uwsm(1)
+PartOf=graphical-session.target
+After=graphical-session.target
+Conflicts=wayland-session-shutdown.target
+Before=wayland-session-shutdown.target
+CollectMode=inactive-or-failed
+[Service]
+Type=exec
+ExecStart=/bin/sh -c 'exec $(ls -d /nix/store/*-uwsm-*/bin/uwsm 2>/dev/null | head -1) aux app-daemon'
+Restart=on-failure
+RestartMode=direct
+EnvironmentFile=-%t/uwsm/env_session.conf
+SyslogIdentifier=uwsm_app-daemon
+Slice=session.slice

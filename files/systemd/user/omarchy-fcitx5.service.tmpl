@@ -1,0 +1,32 @@
+[Unit]
+Description=Fcitx5 input method (XCompose sequences)
+After=graphical-session.target
+ConditionEnvironment=WAYLAND_DISPLAY
+PartOf=graphical-session.target
+ConditionPathExists=@HOME@/.nix-profile/bin/fcitx5
+
+[Service]
+Type=dbus
+BusName=org.fcitx.Fcitx5
+# The nix profile merges every fcitx5 addon -- including the chinese-addons
+# pinyin engine -- flat into ~/.nix-profile/lib/fcitx5, but the compiled-in
+# default addon dir is the store path of the plain fcitx5 package, which only
+# has the 22 front-end addons. Without this the pinyin/punctuation/etc. .so
+# files are never located ("Could not locate library libpinyin.so"). The
+# profile dir is a strict superset of the store dir, so this is safe whether
+# FCITX_ADDON_DIRS replaces or appends to the default.
+Environment=FCITX_ADDON_DIRS=@HOME@/.nix-profile/lib/fcitx5
+# Addon DISCOVERY does not scan .so files: it reads the *.conf descriptors in
+# <dir>/share/fcitx5/addon/ of every entry in XDG_DATA_DIRS (upstream
+# with-addons.nix suffixes XDG_DATA_DIRS with its share dir for exactly this
+# reason). The pinyin/cloudpinyin/punctuation .conf files live in the profile
+# share dir, so without this the engine's libraries are present but the engine
+# is never loaded. Set it explicitly so the unit is self-sufficient instead of
+# relying on the inherited session environment.
+Environment=XDG_DATA_DIRS=@HOME@/.nix-profile/share:/usr/local/share:/usr/share
+ExecStart=@HOME@/.nix-profile/bin/fcitx5 --replace --disable notificationitem
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,0 +1,63 @@
+#!/nix/store/f2vx9dwv62pmwpz26nsv94kq5jb7b3gp-bash-interactive-5.3p20/bin/bash
+
+# nixarchy:new
+# omarchy:summary=Print the Omarchy version and the nixarchy revision this machine was built from
+# omarchy:examples=nixarchy version
+
+# `omarchy --version` answers "which Omarchy", never "which nixarchy".
+#
+# Two machines can both say 4.0.2 and differ by every commit in this port --
+# tags are v4.0.2-1, where the -1 counts packaging revisions against an
+# unchanged upstream. Before this, "does this machine have the screen sharing
+# fix?" could only be answered by reading flake.lock.
+#
+# What is printed is the revision and its date, not a version or a tag, and
+# that is deliberate: a flake cannot know its own tag (`self` exposes rev,
+# shortRev and lastModified, and nothing else), and most machines are not on a
+# tag at all -- the ordinary flake.nix says `github:olafkfreund/nixarchy` with
+# no ref and tracks main. A tag printed there would be a lie. A rev is true on
+# every machine, maps to the tag when there is one, and cannot go stale the way
+# a hand-kept `nixarchyRelease = "1"` literal beside omarchyVersion would --
+# which is the literal #201 had to fix with a sed.
+#
+# The module writes the revision and date to /etc/nixarchy/version, or to
+# the XDG config directory for standalone Home Manager. The Omarchy version
+# remains spliced in by pkgs/omarchy/default.nix, with no runtime dependency.
+
+set -euo pipefail
+
+case "${1:-}" in
+  -h | --help)
+    echo "usage: nixarchy version    the Omarchy version and the nixarchy revision this machine runs"
+    exit 0
+    ;;
+esac
+
+# Which Omarchy channel, when this build is not the release one. The suffix
+# describes the BUILD, not the flake's intent: a flake that says edge but has
+# not been rebuilt still runs the version printed here, and must not claim
+# otherwise. Only an edge build (its version says so) is suffixed, and dev
+# when the flake also names a checkout. nixarchy-channel is asked if it is on
+# PATH; this script otherwise has no runtime dependency, and the build runs it
+# where nothing is.
+built='4.6.0'
+om_suffix=""
+case "$built" in
+  edge-*)
+    om_suffix=" (edge)"
+    if command -v nixarchy-channel >/dev/null 2>&1 &&
+      [ "$(nixarchy-channel omarchy --current 2>/dev/null || true)" = dev ]; then
+      om_suffix=" (dev)"
+    fi
+    ;;
+esac
+
+printf 'Omarchy   %s%s\n' "$built" "$om_suffix"
+rev=unknown date=unknown
+for f in /etc/nixarchy/version "${XDG_CONFIG_HOME:-${HOME:-/nonexistent}/.config}/nixarchy/version"; do
+  if [ -r "$f" ]; then
+    read -r rev date < "$f" || true
+    break
+  fi
+done
+printf 'nixarchy  %s  %s\n' "${rev:-unknown}" "${date:-unknown}"

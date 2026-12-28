@@ -1,0 +1,14 @@
+[Unit]
+Description=nixarchy desktop on CTyunOS (trigger user session)
+After=nixarchy-runtime.service network.target
+Requires=nixarchy-runtime.service
+
+[Service]
+User=@USER@
+Environment=XDG_RUNTIME_DIR=/run/user/@UID@
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'for i in $(seq 1 30); do systemctl --user start nixarchy-user-session.service && exit 0; sleep 2; done; exit 1'
+
+[Install]
+WantedBy=multi-user.target

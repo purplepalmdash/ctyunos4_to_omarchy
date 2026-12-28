@@ -1,0 +1,2 @@
+#!/nix/store/f2vx9dwv62pmwpz26nsv94kq5jb7b3gp-bash-interactive-5.3p20/bin/bash
+exec /nix/store/33mhn4vjyvgfq8z43rkvykq490k9wbcs-omarchy-4.6.0/bin/omarchy-agent-account-exec codex "$@"

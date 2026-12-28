@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# 50-chinese: fcitx5 with Pinyin as the default input method + IM env vars.
+set -euo pipefail
+source "$(dirname "$0")/../lib/common.sh"
+
+HOME_U="/home/$DEPLOY_USER"
+install -d -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$HOME_U/.config/fcitx5/conf"
+install -m 0644 -o "$DEPLOY_USER" -g "$DEPLOY_USER" \
+  "$REPO_ROOT/files/fcitx5/profile" "$HOME_U/.config/fcitx5/profile"
+install -m 0644 -o "$DEPLOY_USER" -g "$DEPLOY_USER" \
+  "$REPO_ROOT/files/fcitx5/conf/pinyin.conf" "$HOME_U/.config/fcitx5/conf/pinyin.conf"
+
+# IM environment for every graphical session (systemd user manager).
+install -d -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$HOME_U/.config/environment.d"
+cat > "$HOME_U/.config/environment.d/90-im.conf" <<'EOF'
+GTK_IM_MODULE=fcitx
+QT_IM_MODULE=fcitx
+XMODIFIERS=@im=fcitx
+EOF
+chown "$DEPLOY_USER:$DEPLOY_USER" "$HOME_U/.config/environment.d/90-im.conf"
+log "fcitx5 pinyin profile + IM environment installed"
+log "stage 50 OK"

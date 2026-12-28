@@ -1,0 +1,26 @@
+// nixarchy desktop: power actions from the omarchy menu for the desktop user.
+// The desktop runs under user@1000 (linger), i.e. no logind active seat session,
+// so the polkit active-session checks would demand an interactive admin auth
+// that no agent is attached to. The wheel-group desktop user is trusted here.
+polkit.addRule(function(action, subject) {
+    var allowed = [
+        'org.freedesktop.login1.reboot',
+        'org.freedesktop.login1.reboot-ignore-inhibit',
+        'org.freedesktop.login1.reboot-multiple-sessions',
+        'org.freedesktop.login1.power-off',
+        'org.freedesktop.login1.power-off-ignore-inhibit',
+        'org.freedesktop.login1.power-off-multiple-sessions',
+        'org.freedesktop.login1.set-reboot-to-firmware-setup',
+        'org.freedesktop.login1.set-wall-message',
+        'org.freedesktop.login1.suspend',
+        'org.freedesktop.login1.suspend-ignore-inhibit',
+        'org.freedesktop.login1.inhibit-block-sleep',
+        'org.freedesktop.login1.inhibit-block-idle',
+        'org.freedesktop.login1.inhibit-handle-lid-switch',
+        'org.freedesktop.login1.inhibit-block-shutdown',
+        'org.freedesktop.login1.inhibit-delay-shutdown'
+    ];
+    if (subject.isInGroup('wheel') && allowed.indexOf(action.id) >= 0) {
+        return polkit.Result.YES;
+    }
+});
