@@ -78,13 +78,15 @@ Stages can be run individually: `sudo ./deploy.sh --only 20`, `--skip 50`.
 
 ## Assets
 
-> The `assets/` directory (~174M of offline media: nix tarball, nixpkgs
-> source tree, omarchy tree, wallpapers) is **not** kept in this git repo;
-> obtain it from the maintainer's release zip and place it under `assets/`
-> with the structure described in this section.
+> The `assets/` directory (~199M of offline media with both Nix arches: nix
+> tarballs, nixpkgs source tree, omarchy tree, wallpapers) is **not** kept in
+> this git repo; obtain it from the maintainer's release zip
+> (`ctyunos-omarchy-online-20261228.zip`, dual-arch) and place it under
+> `assets/` with the structure described in this section.
 
 Everything the install needs from overseas sources is vendored locally under
-`assets/` (~174 MB total), making deployment fully offline / zero-overseas:
+`assets/` (~199 MB total in the 20261228 zip), making deployment fully offline
+/ zero-overseas:
 
 | file | size | what it is | used by |
 |---|---|---|---|
@@ -93,7 +95,7 @@ Everything the install needs from overseas sources is vendored locally under
 | `nixpkgs/GIT-REVISION` | – | commit of the nixpkgs snapshot (reproducibility) | stage 20 |
 | `omarchy-v4.6.0.tar.gz` | 24M | upstream omarchy v4.6.0 tree (menu/session/i18n/icons) | stage 30 |
 | `omarchy-backgrounds.tar.gz` | 84M | 24 theme wallpaper sets | stage 40 |
-| `SHA256SUMS.txt` | – | sha256 of the four bundles | integrity check |
+| `SHA256SUMS.txt` | – | sha256 of the five bundles (x86_64 + aarch64 Nix tarballs, nixpkgs, omarchy tree, wallpapers) | integrity check |
 
 Largest single file is 84M (< GitHub's 100M limit). Details: [`assets/README.md`](assets/README.md).
 **How to use them** (pre-deploy checks, per-stage consumption, missing-asset

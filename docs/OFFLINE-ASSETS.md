@@ -14,6 +14,8 @@
 > 日志里看到 `asset audit:` 块即表示审计已跑。
 
 ```sh
+# 0) 20261228 起的发布 zip（ctyunos-omarchy-online-20261228.zip）同时带 x86_64 与
+#    aarch64 两个 Nix tarball，SHA256SUMS.txt 5 行；下面目录结构两种架构都适用。
 # 1) 目录结构必须是这样（assets/ 与 deploy.sh 同级）：
 #    ctyunos-omarchy-online/
 #    ├── deploy.sh  revert_to_ctyunos.sh  stages/  lib/  files/

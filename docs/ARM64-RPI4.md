@@ -21,10 +21,14 @@ fcitx5 拼音可正常进入桌面。
 14 秒高光（已嵌在 README 首页）：[`img/rpi-demo.gif`](img/rpi-demo.gif)（1.7 MB），
 清晰版 [`img/rpi-demo.mp4`](img/rpi-demo.mp4)（0.56 MB，960×540）。
 
-录屏里能看到的两处小瑕疵（已记 issue #14，不影响使用）：
-- 切换主题后通知「主题未在各处应用 — omarchy-theme-set-gnome /
-  omarchy-theme-set-browser / omarchy-theme-set-splash 失败」：壁纸与配色已正常切换；
-- 应用菜单里 Google Contacts / Maps / Messages / Photos、Herdr 等条目显示占位图标。
+录屏里曾能看到的两处小瑕疵已在 issue #14 中复现并修复（见 `verification.md` 记录55）：
+- 切换主题不再弹「主题未在各处应用」：`omarchy-theme-set-browser` / `-splash` 在
+  `/usr/bin` 的 helper 与 sudoers 授权、`omarchy-theme-set-icons` 所需的
+  `~/.local/share` 属主、以及 `omarchy-theme-set-gnome` 在没有 GSettings schema 时
+  安静跳过，均已写进 stage 40 / overlay；
+- 应用菜单里 Google Contacts / Maps / Messages / Photos、Herdr 的占位图标：根因是
+  `~/.local/share` 被 root 拥有，导致主题 SVG 图标链接没有建立；修复后
+  `~/.local/share/icons/hicolor/scalable/apps/` 下能看到对应的 SVG 链接。
 
 ## 代码改动（相对 x86 版本）
 
@@ -57,16 +61,33 @@ esac
 | 文件 | aarch64 取值 |
 |---|---|
 | `assets/nix/nix-2.36.1/nix-2.36.1-aarch64-linux.tar.xz` | 来自 `https://releases.nixos.org/nix/nix-2.36.1/nix-2.36.1-aarch64-linux.tar.xz`（SHA256 `ca50328973f037ebb2be99c06929b460c225360d400a41c7d31ea005138333ec`） |
-| `assets/nixpkgs/nixpkgs-unstable-nixexprs.tar.xz` + `GIT-REVISION` | 与架构无关（TUNA `nix-channels/nixpkgs-unstable/`）；验证时 revision 为 `dc6ea0273c338051f4e9a3cbfc6f6525e1a04aa0` |
+| `assets/nixpkgs/nixpkgs-unstable-nixexprs.tar.xz` + `GIT-REVISION` | 与架构无关（TUNA `nix-channels/nixpkgs-unstable/`）；随包快照 revision `1e69be93f90631933f1b6cb823bc985c152d2575`（20261228 zip）；首验时用过的 TUNA 当日快照为 `dc6ea0273c338051f4e9a3cbfc6f6525e1a04aa0`，见下文“随包快照复跑” |
 | `assets/omarchy-v4.6.0.tar.gz` | 同一份 |
 | `assets/omarchy-backgrounds.tar.gz` | 同一份（缺少它时 `60-verify` 的 `wallpaper pointer resolves` 会 FAIL） |
 
-> 注：上表"验证时 revision"`dc6ea027…` 与随包 `assets/nixpkgs/GIT-REVISION`
-> 的 `1e69be93…` 不是同一个快照；用随包快照在 Pi 4B 上的复跑对账见 issue #11。
+### 随包快照（1e69be93）在 Pi 4B 的复跑（issue #11）
+
+首验用的是 TUNA 当日快照 `dc6ea027…`；随包 zip 里的快照是 `1e69be93…`。2026-12-28
+在 Raspberry Pi 4B 上用随包快照复跑（`deploy.sh --only 20`，再 `--only 60`）：
+
+- **缓存命中差异**（40 个顶层属性，aarch64）：**TUNA 命中 20/40**；其余 20 个
+  （hyprland、quickshell、xwayland、chromium、mesa、fcitx5、noto-fonts 等）在 TUNA
+  返回 404，但在 `cache.nixos.org` 全部 200，由 substituters 第二项兜底拉取。
+  对比：`dc6ea027…` 快照是 TUNA 40/40 命中。纯 TUNA-only 的环境用随包快照会缺这
+  20 个顶层路径（只能本地编译或失败）——要么确保能访问 `cache.nixos.org`，要么把
+  nixpkgs 快照换成更新的 TUNA 快照（更新方式见 `docs/OFFLINE-ASSETS.md`）。
+- **实测结果**：`--only 20` 40/40 完成（`failures: 0`；`kdePackages.fcitx5-with-addons`
+  出现一次 priority conflict，脚本自动以 priority 6 重加），耗时约 **69 分钟**
+  （16:32:50→17:41:42，其中 chromium 约 23.5 分钟，其余包多为 10–60s；大头是
+  `cache.nixos.org` 的下载）；随后 `--only 60`：**`RESULT: PASS=44 FAIL=0`**。
+- 完成后 `/opt/nixpkgs-src/.source-revision` 与 `assets/nixpkgs/GIT-REVISION` 均为
+  `1e69be93…`，`s20-done` 签名 `path:1e69be93…+list:f68100c4b223`。
 
 ### 换包后同步更新 `assets/SHA256SUMS.txt`
 
-仓库随包的 `SHA256SUMS.txt` 只有 x86_64 的 Nix 行。在 aarch64 上把 tarball 换成
+20261228 起的发布 zip 已同时包含 x86_64 与 aarch64 两个 Nix tarball，`SHA256SUMS.txt`
+对应两行，无需替换即可在两种架构上校验通过。如果你的资产集仍是旧的单架构（只有 x86_64
+的 Nix 行），在 aarch64 上把 tarball 换成
 `nix-2.36.1-aarch64-linux.tar.xz` 后若不改校验和，`deploy.sh` 启动的资产审计会因
 `sha256sum -c` 找不到 x86_64 文件而 FATAL 停掉（`ASSET_STRICT=1` 默认）。把
 `assets/SHA256SUMS.txt` 里的 Nix 行替换成：

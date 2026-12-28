@@ -67,10 +67,11 @@ sudo bash install.sh      # 无人值守 + 静默、一次跑完；完整日志 
 
 ## 资产（assets）
 
-> `assets/` 目录（约 174M 离线素材：nix 安装包、nixpkgs 源码树、omarchy 树、壁纸）**不**保存在
-> 本 git 仓库里；请从维护者的发布 zip 获取，并按本节描述的结构放到 `assets/` 下。
+> `assets/` 目录（约 199M 离线素材，含双架构 Nix：nix 安装包、nixpkgs 源码树、omarchy 树、壁纸）**不**保存在
+> 本 git 仓库里；请从维护者的发布 zip（`ctyunos-omarchy-online-20261228.zip`，双架构）获取，
+> 并按本节描述的结构放到 `assets/` 下。
 
-安装所需的一切境外来源都内置在本地 `assets/` 下（共约 174 MB），使部署全离线 / 零境外：
+安装所需的一切境外来源都内置在本地 `assets/` 下（20261228 zip 共约 199 MB），使部署全离线 / 零境外：
 
 | 文件 | 大小 | 是什么 | 谁用 |
 |---|---|---|---|
@@ -79,7 +80,7 @@ sudo bash install.sh      # 无人值守 + 静默、一次跑完；完整日志 
 | `nixpkgs/GIT-REVISION` | – | nixpkgs 快照的 commit（可复现） | stage 20 |
 | `omarchy-v4.6.0.tar.gz` | 24M | 上游 omarchy v4.6.0 树（菜单/会话/i18n/图标） | stage 30 |
 | `omarchy-backgrounds.tar.gz` | 84M | 24 套主题壁纸 | stage 40 |
-| `SHA256SUMS.txt` | – | 四个包的 sha256 | 完整性校验 |
+| `SHA256SUMS.txt` | – | 五个包的 sha256（x86_64 + aarch64 Nix 各一行、nixpkgs、omarchy 树、壁纸） | 完整性校验 |
 
 最大单文件 84M（< GitHub 的 100M 限制）。细节见 [`assets/README.md`](assets/README.md)。
 **怎么用**（部署前检查、逐阶段消费、缺件行为、换版、全离线做法）见

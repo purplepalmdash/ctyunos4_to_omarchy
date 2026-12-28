@@ -615,8 +615,9 @@ ssh 命令行并自杀（本轮踩过），一律用括号技巧。
   quickshell ~80s）；85 张 webp→png 约 4s/张；幂等重跑 ~4 min。
 - 门槛：SD 根分区初始 ~7 GiB 不够，先扩 p3（`sfdisk -N 3` → `partx -u` →
   `resize2fs`）；核对 aarch64 缓存用 GET 不要用 HEAD（cache 对 HEAD 返 404）。
-- 待对账：验证时 nixpkgs revision `dc6ea027…` ≠ 随包 `GIT-REVISION` `1e69be93…`，
-  随包快照的 Pi 4B 复跑见 issue #11；发布 zip 的 aarch64 tarball 见 issue #12。
+- 对账完成（记录54）：随包快照 `1e69be93…` 在 Pi 4B 复跑 PASS=44 FAIL=0
+  （TUNA 命中 20/40，其余 20 个顶层路径由 cache.nixos.org 兜底）；发布 zip
+  `20261228` 已重打为双架构（含 aarch64 Nix tarball 与 5 行 SHA256SUMS）。
 
 ### 记录53 补充（12-28 下午）：Pi 4B 实机录屏（4m33s，1080p）
 
@@ -629,5 +630,95 @@ ssh 命令行并自杀（本轮踩过），一律用括号技巧。
   应用菜单里 Google Contacts/Maps/Messages/Photos、Herdr 显示占位图标。
 - 截取资产入库 `docs/img/`：rpi-demo.gif（14 s 高光，README 首屏）、rpi-demo.mp4、
   rpi-lock-unlock.gif、rpi-desktop-green.jpg、rpi-launcher-sakura.jpg；原录屏未入库。
+- 上述两处瑕疵已在 issue #14 复现并修复（记录55）。
+
+## 记录54（12-28）：随包 nixpkgs 快照（1e69be93）Pi 4B 复跑 + 双架构 release zip（issue #11 / #12）
+
+### #11 随包快照复跑（Raspberry Pi 4B，CTyunOS 4 25.07 aarch64，真机）
+
+- 把 Pi 上 `/root/omarchy-deploy/assets/nixpkgs/` 换成随包 zip 的
+  `nixpkgs-unstable-nixexprs.tar.xz`（sha256 `cc7062df…`）与
+  `GIT-REVISION=1e69be93f90631933f1b6cb823bc985c152d2575`，`SHA256SUMS.txt`
+  同步为当时 Pi 上实际存在的四行（aarch64 tarball `ca503289…` + nixpkgs +
+  omarchy `41ba6ae3…` + backgrounds `b73c5b66…`），再执行
+  `DEPLOY_USER=<user> ./deploy.sh --only 20` 与 `--only 60`。
+- 缓存命中（40 个顶层属性，aarch64）：**TUNA 20/40**；其余 20 个
+  （hyprland、quickshell、xwayland、chromium、mesa、fcitx5、noto-fonts 等）
+  在 TUNA 404，**cache.nixos.org 全部 200**，由 substituters 第二项兜底
+  （对比：首验快照 dc6ea027… 为 TUNA 40/40）。
+- 结果：`--only 20` **40/40 完成（failures: 0）**，16:32:50→17:41:42 约 **69 分钟**
+  （chromium 约 23.5 分钟；`kdePackages.fcitx5-with-addons` 一次 priority conflict，
+  自动 priority 6 重加）；`/opt/nixpkgs-src/.source-revision` 与 `GIT-REVISION`
+  均为 `1e69be93…`；`s20-done` 签名 `path:1e69be93…+list:f68100c4b223`；
+  随后 `--only 60`：**`RESULT: PASS=44 FAIL=0`**。
+- 结论：随包快照在 Pi 4B 可正常部署，但依赖 `cache.nixos.org` 兜底；纯 TUNA-only
+  环境在随包快照上会缺 20 个顶层 aarch64 路径（需本地编译或改用更新快照）。
+
+### #12 release zip 重打（双架构，20261228）
+
+- `ctyunos-omarchy-online-20261228.zip`（带外分发；sha256 见同目录随附的
+  `ctyunos-omarchy-online-20261228.zip.sha256` 与 issue #12 评论）。
+- 内容：仓库快照（含 #7–#10、#13 修复、README.zh-CN 与本记录）+ `assets/`：
+  - `nix/nix-2.36.1/nix-2.36.1-x86_64-linux.tar.xz`（`f2e2db95…`）
+  - `nix/nix-2.36.1/nix-2.36.1-aarch64-linux.tar.xz`（`ca503289…`）
+  - `nixpkgs/` 快照 `1e69be93…`（tar `cc7062df…`）
+  - `omarchy-v4.6.0.tar.gz`（`41ba6ae3…`）
+  - `omarchy-backgrounds.tar.gz`（`b73c5b66…`）
+- `assets/SHA256SUMS.txt` 5 行（双架构 Nix 各一行）；`assets/README.md` 同步改为
+  40 个属性、双架构 tarball 与 24 主题说明；`sha256sum -c` 全 OK。
+- 双架构 `assets/` 约 199 MiB（旧的单架构 20261223 zip 为 176 MiB）；自检
+  `bash -n deploy.sh stages/*.sh` 通过。
+
+## 记录55（12-28 晚）：Pi 4B 主题切换/菜单图标瑕疵修复（issue #14）
+
+复现（Pi 4B 真机，`omarchy-theme-set lupine` / 切回 `jade-horse`）与根因：
+
+1. **`~/.local/share` 属主为 root**：旧版 stage 40 为用户建
+   `~/.local/share/fonts/nix-profile` 时把 `.local`、`.local/share` 顶层建成了
+   root:root，之后只 chown 了 `fonts/` 子树。用户侧 `omarchy-theme-set-icons`
+   的 `mkdir -p "$HOME/.local/share/icons"` 报 `Permission denied`，主题 SVG 图标
+   链接（`~/.local/share/icons/hicolor/scalable/apps`）从未建立；Google
+   Contacts/Maps/Messages/Photos 与 Herdr 只有主题 SVG 图标（没有部署的 PNG），
+   菜单便显示占位图标。
+2. **`-browser` / `-splash` 的 `/usr/bin` 助手缺失**：两者通过
+   `/usr/bin/omarchy-theme-set-{browser-policy,splash-colors}`（`PACKAGED_PATH`）
+   再执行特权写入，并依赖上游 sudoers 授权；本部署只把树放在 `/opt/omarchy/bin`，
+   没有 `/usr/bin` 链接与规则 → `Error accessing /usr/bin/...`。splash 的 root
+   侧还会裸名调用 `omarchy-theme-set-splash-icon`（root 的 PATH 仅系统目录）。
+3. **`-gnome` 缺 GSettings schema**：本机没有 `org.gnome.desktop.interface` schema
+   （不带 GNOME 桌面），`gsettings set` 报 `No such schema`；即使把
+   `gsettings-desktop-schemas` 加进 profile，nixpkgs 把 schema 放在
+   `share/gsettings-schemas/…`（需要 `GSETTINGS_SCHEMA_DIR`），不进入 gsettings
+   默认搜索路径。低优先级，不为此引入 GNOME 依赖。
+
+修复（代码）：
+
+- `stages/40-config.sh`：
+  - 开头将 `~/.local`、`~/.local/share`、`~/.local/state`、`~/.config`、
+    `~/.cache` 建好并 `chown DEPLOY_USER`（新 `useradd -m` 家目录没有 `.local`）。
+  - 将 `omarchy-theme-set-splash-colors`、`omarchy-theme-set-browser-policy`、
+    `omarchy-theme-set-splash-icon` 链接到 `/usr/bin/`；把
+    `/opt/omarchy/etc/sudoers.d/omarchy-theme-{splash,browser}` 装到
+    `/etc/sudoers.d/`（0440 root:root，`visudo -c` 校验）。
+- `files/overlay/bin/omarchy-theme-set-gnome`（overlay 副本）：无 `gsettings`/
+  `dconf` 或 `org.gnome.desktop.interface` schema 时直接 `exit 0`，不再让
+  非关键的颜色联动拖累主题切换。
+
+复测（Pi 4B 真机，18:01 之后）：
+
+- `deploy.sh --only 30`（应用 overlay）+ `--only 40`：均 OK。
+- `omarchy-theme-set lupine` → rc=0，`theme-set.log` 为空（无 `Theme retint
+  failed`）；再切回 `jade-horse` → rc=0。
+- `~/.local/share` 等目录属主 `test:test`；
+  `~/.local/share/icons/hicolor/scalable/apps/` 出现 `google-contacts.svg`、
+  `google-maps.svg`、`google-messages.svg`、`google-photos.svg`、`herdr.svg`、
+  `herdr-app.svg`。
+- 单项验证：`omarchy-theme-set-browser` rc=0；`omarchy-theme-set-splash` rc=0，
+  写出 `/var/lib/omarchy/login/{colors,shutdown.png}` 与
+  `/boot/loader/credentials/omarchy-splash.cred`（Pi 无 UKI/Limine，该
+  credential 文件无害）。
+- `--only 60`：**`RESULT: PASS=44 FAIL=0`**。
+- 已知残留（预期）：GNOME 颜色联动被安静跳过；如要支持需给会话设置
+  `GSETTINGS_SCHEMA_DIR` 并安装 dconf/gsettings-desktop-schemas。
 
 > AI生成

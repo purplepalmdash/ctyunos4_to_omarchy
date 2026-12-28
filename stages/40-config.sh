@@ -6,6 +6,18 @@ source "$(dirname "$0")/../lib/common.sh"
 HOME_U="/home/$DEPLOY_USER"
 UID_N="$(deploy_uid)"
 
+# Fresh `useradd -m` homes have no ~/.local hierarchy. This stage runs as root
+# and creates parts of it (fonts symlinks below); if the top directories end up
+# root-owned, the user's own omarchy tools cannot mkdir under them
+# (omarchy-theme-set-icons -> ~/.local/share/icons EACCES -> the SVG icon links
+# for Google Contacts/Maps/Messages/Photos and Herdr never appear, issue #14).
+# Normalise ownership of the XDG top directories up front.
+for d in "$HOME_U/.local" "$HOME_U/.local/share" "$HOME_U/.local/state" \
+         "$HOME_U/.config" "$HOME_U/.cache"; do
+  install -d -m 0755 "$d"
+  chown "$DEPLOY_USER:$DEPLOY_USER" "$d"
+done
+
 # --- session entry points -------------------------------------------------
 install -m 0755 "$REPO_ROOT/files/session/nixarchy-session.sh" /usr/local/bin/nixarchy-session.sh
 install -m 0755 "$REPO_ROOT/files/session/nixarchy-pam-wrappers.sh" /usr/local/bin/nixarchy-pam-wrappers.sh
@@ -75,6 +87,27 @@ if grep -q '@' /etc/pam.d/omarchy-lock-password; then
   die "unresolved placeholder in /etc/pam.d/omarchy-lock-password"
 fi
 log "PAM lock service written (linux-pam: $LINUX_PAM)"
+
+# --- theme retint helpers in /usr/bin (issue #14) ----------------------------
+# omarchy-theme-set-browser / -splash re-exec their privileged writers through
+# /usr/bin/omarchy-theme-set-{browser-policy,splash-colors} (PACKAGED_PATH)
+# under the upstream sudoers grants, and the root-side splash writer calls
+# omarchy-theme-set-splash-icon by bare name (root PATH is /usr/bin...). On a
+# bare CTyunOS the tree lives in /opt/omarchy/bin, so publish the three helpers
+# into /usr/bin and install the grants; otherwise every theme switch reports
+# "theme not applied everywhere" for -browser / -splash.
+TREE_D="${OMARCHY_TREE:-/opt/omarchy}"
+for h in omarchy-theme-set-splash-colors omarchy-theme-set-browser-policy omarchy-theme-set-splash-icon; do
+  install -d /usr/bin
+  ln -sfn "$TREE_D/bin/$h" "/usr/bin/$h"
+done
+for rule in omarchy-theme-splash omarchy-theme-browser; do
+  install -m 0440 -o root -g root "$TREE_D/etc/sudoers.d/$rule" "/etc/sudoers.d/$rule"
+done
+if command -v visudo >/dev/null 2>&1 && ! visudo -c >/dev/null 2>&1; then
+  die "sudoers validation failed after installing omarchy-theme-{splash,browser} rules"
+fi
+log "theme helpers: /usr/bin symlinks + sudoers grants installed (browser/splash retint)"
 
 # --- fonts + user session graph -------------------------------------------
 # Non-NixOS: fontconfig does not scan ~/.nix-profile/share/fonts, so expose
