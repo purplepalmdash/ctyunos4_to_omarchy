@@ -15,6 +15,16 @@ install -m 0644 -o "$DEPLOY_USER" -g "$DEPLOY_USER" \
 install -m 0644 -o "$DEPLOY_USER" -g "$DEPLOY_USER" \
   "$REPO_ROOT/files/fcitx5/conf/pinyin.conf" "$HOME_U/.config/fcitx5/conf/pinyin.conf"
 
+# Run omarchy's input-method defaults now (idempotent): it writes the fcitx5
+# config/hotkeys. The overlay configure.py keeps Ctrl+Space as a trigger key
+# (default upstream config would omit it until first-run), so a plain redeploy
+# or an existing install gets Ctrl+Space working without waiting for first-run.
+if [ -x /opt/omarchy/bin/omarchy-input-method ] && command -v python3 >/dev/null 2>&1; then
+  as_user env HOME="$HOME_U" OMARCHY_PATH=/opt/omarchy \
+    PATH="/opt/omarchy/bin:$HOME_U/.nix-profile/bin:/usr/bin:/bin" \
+    omarchy-input-method configure --defaults || warn "omarchy-input-method configure --defaults failed; run it after login"
+fi
+
 # IM environment for every graphical session (systemd user manager).
 install -d -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$HOME_U/.config/environment.d"
 cat > "$HOME_U/.config/environment.d/90-im.conf" <<'EOF'

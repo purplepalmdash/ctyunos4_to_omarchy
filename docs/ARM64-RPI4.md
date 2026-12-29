@@ -169,6 +169,12 @@ nix eval --impure --json --expr '
   `omarchy-notification-dismiss "学习快捷键"` 与 `omarchy-notification-dismiss "试试其他主题"`
   （或删除 `~/.local/state/omarchy/notifications/live.json`）即可清掉（见
   `verification.md` 记录56）。
+- **Ctrl+Space 切换中文输入法**：本部署保留了 `Control+space` 作为 Fcitx 触发键
+  （omarchy 上游默认把 Ctrl+Space 让给 tmux/Herdr 前缀、改用 Super+I；此处 overlay
+  `config/fcitx5/config` + `default/input-methods/configure.py` 已把它补回，并移除了
+  Hyprland 的终端 `CTRL+SPACE` 绑定以免互相抵消）。`Super+I` / `Super+Shift+I` 仍可
+  循环输入语言。升级旧部署后请重跑 stage 50（会执行 `omarchy-input-method configure
+  --defaults`），并重新登录/重启 fcitx5 使其读取新配置（见 `verification.md` 记录57）。
 - 本说明针对 `ctyunos4_to_omarchy` 部署脚本；在 CTyunOS-on-Raspberry-Pi
   SD 镜像上部署本桌面，前一步（材料与镜像制作）见 `ctyunos-raspi` 仓库。
 

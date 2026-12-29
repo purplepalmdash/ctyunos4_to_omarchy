@@ -760,4 +760,39 @@ ssh 命令行并自杀（本轮踩过），一律用括号技巧。
   （不再重跑）、`live.json` 0 条、`grim` 截图确认桌面右侧无任何对话框；
 - `--only 60`：`RESULT: PASS=44 FAIL=0`。
 
+## 记录57（12-29）：Ctrl+Space 不能激活中文输入法修复
+
+现象（Pi 4B 真机）：桌面会话中按 Ctrl+Space 不能切换中文输入法。
+
+根因（两层，均为 omarchy 上游设计）：
+1. omarchy v4.6.0 把 Ctrl+Space 留给 tmux/Herdr 前缀：`config/fcitx5/config` 的
+   `[Hotkey/TriggerKeys]` 只有 `Zenkaku_Hankaku` / `Hangul`，并且
+   `default/input-methods/configure.py` 的 `without_ctrl_space()` 在
+   `omarchy-input-method configure --defaults` 时还会**主动删除** `Control+space`；
+   输入语言切换改为 `Super+I` / `Super+Shift+I`。
+2. `default/hypr/bindings/input-method.lua` 在活动窗口为 terminal 时把 `CTRL + SPACE`
+   绑定到 `fcitx5-remote --check -c`（non-consuming），会在 Fcitx 刚被 Ctrl+Space
+   打开后立刻把输入法再关掉——即便 TriggerKeys 里有 Control+space，终端里也会被取消。
+
+修复（overlay + stage）：
+- overlay `config/fcitx5/config`：`[Hotkey/TriggerKeys]` 改为
+  `0=Control+space`、`1=Zenkaku_Hankaku`、`2=Hangul`；
+- overlay `default/input-methods/configure.py`：`without_ctrl_space()` 改为**保留/补齐**
+  `Control+space`（不再删除用户已有的 Ctrl+Space 与其它触发键）；
+- overlay `default/hypr/bindings/input-method.lua`：移除 `CTRL + SPACE` 的终端
+  “direct input” 绑定（`Super+I` / `Super+Shift+I` 仍保留）；
+- `stages/50-chinese.sh`：写完 fcitx5 profile / pinyin.conf 后以 DEPLOY_USER 执行
+  `omarchy-input-method configure --defaults`，新部署或重跑 stage 50 即得到 Ctrl+Space
+  （不必等 first-run）。
+
+验证（Pi 4B 真机，12-29）：
+- 应用 overlay（stage 30）后重跑 stage 50：`~/.config/fcitx5/config` 的 TriggerKeys
+  变为 `0=Control+space / 1=Zenkaku_Hankaku / 2=Hangul`；
+- 重启 Hyprland（加载新 input-method.lua）并重启 fcitx5 后，在聚焦的 foot 终端窗口用
+  uinput 虚拟键盘发送 Ctrl+Space：`fcitx5-remote` 状态 **1→2→1**
+  （直接输入 ↔ 拼音激活），两次切换均生效（修复前状态不随 Ctrl+Space 变化）；
+- 期间观察：强制杀 Hyprland 后旧 fcitx5 进程的 Wayland 连接会失效（`State=0`），
+  重启 fcitx5 / 重新登录即恢复；正常整机重启无此问题；
+- `--only 60`：`RESULT: PASS=44 FAIL=0`。
+
 > AI生成
