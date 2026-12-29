@@ -30,6 +30,15 @@ units=(
 failed=0
 enabled=()
 for unit in "${units[@]}"; do
+  # CTyunOS deployment does not install every upstream user unit (bt-agent,
+  # owed, ... absent from the nix profile / tree copy). Missing units are
+  # skipped instead of failing first-run — otherwise first-run never marks
+  # itself done and the welcome toasts (keybindings/theme) reappear on every
+  # login (the "two dialogs on every start" problem).
+  if ! systemctl --user cat "$unit" >/dev/null 2>&1; then
+    echo "enable-user-units: unit not shipped ($unit); skipping" >&2
+    continue
+  fi
   if systemctl --user enable --no-reload "$unit"; then
     enabled+=("$unit")
   else
@@ -45,5 +54,9 @@ for unit in "${enabled[@]}"; do
   systemctl --user start "$unit" || failed=1
 done
 
-omarchy-hook-install theme-set /usr/share/owe/10-owe-sync
+if [ -e /usr/share/owe/10-owe-sync ]; then
+  omarchy-hook-install theme-set /usr/share/owe/10-owe-sync || failed=1
+else
+  echo "enable-user-units: owe sync hook not installed (owe absent); skipping" >&2
+fi
 exit "$failed"

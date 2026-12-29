@@ -163,6 +163,12 @@ nix eval --impure --json --expr '
   Linux 密码（PAM 走 `/run/wrappers/bin/unix_chkpwd` 的链路在 aarch64 上可用）。
 - 如果 `60-verify` 停在 `FAIL wallpaper pointer resolves`，通常是因为没有
   `assets/omarchy-backgrounds.tar.gz`；补上该资产后重跑 stage 40 再跑 60。
+- 首次登录的「学习快捷键 / 试试其他主题」欢迎通知现在只发一次并作为 15 秒自动消失的
+  transient 卡片，不再写入 `notifications/live.json`、不跨重启恢复；`first-run` 成功后
+  不会再重跑。升级旧部署时若右侧仍有积压卡片，执行
+  `omarchy-notification-dismiss "学习快捷键"` 与 `omarchy-notification-dismiss "试试其他主题"`
+  （或删除 `~/.local/state/omarchy/notifications/live.json`）即可清掉（见
+  `verification.md` 记录56）。
 - 本说明针对 `ctyunos4_to_omarchy` 部署脚本；在 CTyunOS-on-Raspberry-Pi
   SD 镜像上部署本桌面，前一步（材料与镜像制作）见 `ctyunos-raspi` 仓库。
 

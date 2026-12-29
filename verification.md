@@ -721,4 +721,43 @@ ssh 命令行并自杀（本轮踩过），一律用括号技巧。
 - 已知残留（预期）：GNOME 颜色联动被安静跳过；如要支持需给会话设置
   `GSETTINGS_SCHEMA_DIR` 并安装 dconf/gsettings-desktop-schemas。
 
+## 记录56（12-29）：每次启动右侧重复弹「学习快捷键 / 试试其他主题」修复
+
+现象（Pi 4B 真机）：每次 Hyprland 启动，右侧都重新出现两张 sticky 通知
+（学习快捷键 / 试试其他主题）；多次登录后在 `live.json` 里累积到 8 张（8 条，时间戳覆盖
+昨天、08:54、09:12、09:21）。
+
+根因（两层）：
+1. `omarchy-provision-first-run` 每次登录都失败、从未写入 `first-run-user` 完成标记，于是
+   每次登录都重跑 first-run 并重新发送欢迎通知：
+   - `enable-user-units.sh`：上游 user 单位（`bt-agent`、`owed`、`omarchy-sleep-lock` 等 8 个）
+     与 `/usr/share/owe/10-owe-sync` 在本部署不存在，enable 失败 exit 1；
+     `omarchy-input-method` 也因 `~/.config/fcitx5` 是 root 属主（stage 50 的 `install -d`
+     只 chown 末级目录）而写不了临时文件；
+   - `gnome-theme.sh` / `gtk-primary-paste.sh` / `gtk-window-buttons.sh`：没有
+     GSettings schema（同 #14），`gsettings set` 失败。
+2. 通知服务把未关闭的 sticky 卡片持久化在 `~/.local/state/omarchy/notifications/live.json`，
+    每次启动恢复；旧的卡片因此一直在，又叠上新发的。
+
+修复（overlay / stage）：
+- overlay `install/user/first-run/enable-user-units.sh`：不存在的 user 单位与 owe hook 跳过
+  （`unit not shipped ...; skipping`），不再置 `failed`；
+- overlay `gnome-theme.sh` / `gtk-primary-paste.sh` / `gtk-window-buttons.sh`：缺
+  `gsettings`/`dconf` 或对应 schema 时安静 `exit 0`；
+- overlay `welcome.sh`：两张欢迎通知改为 `--transient -t 15000`（15 秒自动消失、不写
+  live.json、不跨重启恢复）；
+- `stages/40-config.sh`：归一化属主后追加 `chown -R DEPLOY_USER ~/.local ~/.config`
+  （顺带修好 `.config/systemd` 等中间目录）；
+- `stages/50-chinese.sh`：`chown DEPLOY_USER ~/.config/fcitx5`。
+
+验证（Pi 4B 真机，12-29）：
+- 清理存量：`omarchy-notification-dismiss "试试其他主题"` 与 `... "学习快捷键"` 后
+  `notifications/live.json` 0 条；
+- `omarchy-provision-first-run` 重跑：所有步骤 Completed（无 Failed），
+  `omarchy-done check first-run-user` rc=0，`first-run.log` 无失败行；
+- 手工执行 `welcome.sh`：`live.json` 仍 0 条（transient 不落盘）；
+- 终止 Hyprland 让其自启（等价于重新登录）两次：`first-run.log` mtime 停在 09:21:50
+  （不再重跑）、`live.json` 0 条、`grim` 截图确认桌面右侧无任何对话框；
+- `--only 60`：`RESULT: PASS=44 FAIL=0`。
+
 > AI生成

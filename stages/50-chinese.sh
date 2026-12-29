@@ -5,6 +5,11 @@ source "$(dirname "$0")/../lib/common.sh"
 
 HOME_U="/home/$DEPLOY_USER"
 install -d -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$HOME_U/.config/fcitx5/conf"
+# `install -d` sets ownership only on the final operand; the intermediate
+# ~/.config/fcitx5 is created root-owned. omarchy-input-method (first-run)
+# writes a temp file there, so make the top dir the user's (issue: first-run
+# retry loop / repeated welcome toasts).
+chown "$DEPLOY_USER:$DEPLOY_USER" "$HOME_U/.config/fcitx5"
 install -m 0644 -o "$DEPLOY_USER" -g "$DEPLOY_USER" \
   "$REPO_ROOT/files/fcitx5/profile" "$HOME_U/.config/fcitx5/profile"
 install -m 0644 -o "$DEPLOY_USER" -g "$DEPLOY_USER" \

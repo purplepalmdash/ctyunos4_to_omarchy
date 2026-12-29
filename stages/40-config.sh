@@ -17,6 +17,10 @@ for d in "$HOME_U/.local" "$HOME_U/.local/share" "$HOME_U/.local/state" \
   install -d -m 0755 "$d"
   chown "$DEPLOY_USER:$DEPLOY_USER" "$d"
 done
+# Earlier stages / older runs also used `install -d -o USER ... nested/path`,
+# which leaves intermediate directories (e.g. ~/.config/systemd) root-owned.
+# One recursive pass fixes whatever is already there.
+chown -R "$DEPLOY_USER:$DEPLOY_USER" "$HOME_U/.local" "$HOME_U/.config" 2>/dev/null || true
 
 # --- session entry points -------------------------------------------------
 install -m 0755 "$REPO_ROOT/files/session/nixarchy-session.sh" /usr/local/bin/nixarchy-session.sh
