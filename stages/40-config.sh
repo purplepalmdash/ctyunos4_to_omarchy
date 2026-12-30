@@ -200,18 +200,25 @@ for f in "$REPO_ROOT"/files/applications/*.desktop; do
   n_app=$((n_app + 1))
 done
 log "desktop entries: $n_app app menu entries installed (reference parity set)"
+# The reference desktop files carry a hard-coded /home/vagrant path (Hyprland
+# settings plugin icon); rewrite it to the actual desktop user's home.
+sed -i "s|/home/vagrant|${HOME_U}|g" "$HOME_U/.local/share/applications/"*.desktop 2>/dev/null || true
 
-# --- register omarchy app icons into the hicolor theme -----------------------
+# --- register omarchy app icons into the USER hicolor theme (issue #16) ------
 # The app icons ship as loose PNGs under /opt/omarchy/applications/icons/, which
 # is NOT on the freedesktop icon-theme search path (only <XDG_DATA_DIRS>/icons/
 # <theme>/… is). Without registration, Icon=<name> fails to resolve and the menu
-# falls back to the theme placeholder. Map each entry's Icon= to its PNG
-# (case-insensitively; the .desktop uses lowercase, files are mixed-case) and
-# install it into the profile hicolor theme so the menu shows real icons.
+# falls back to the grey-blue diamond placeholder.
+# Install them under ~/.local/share/icons/hicolor — NOT ~/.nix-profile/share/
+# icons: the nix profile is a read-only store environment rebuilt by every
+# `nix profile add/remove`, which silently wipes anything written into it
+# (observed: 39 icon files at deploy -> 0 after the next nix profile add).
+# Map each entry's Icon= to its PNG (case-insensitively + spaces -> hyphens;
+# .desktop uses google-contacts while the file is "Google Contacts.png").
 declare -A OMARCHY_ICON_MAP
 for ic in /opt/omarchy/applications/icons/*.png; do
   [ -f "$ic" ] || continue
-  key=$(basename "$ic" .png); key=${key,,}
+  key=$(basename "$ic" .png); key=${key,,}; key=${key// /-}
   OMARCHY_ICON_MAP["$key"]="$ic"
 done
 n_icon=0
@@ -224,15 +231,15 @@ for f in "$HOME_U/.local/share/applications"/*.desktop; do
   src=${OMARCHY_ICON_MAP["$key"]:-}
   [ -n "$src" ] || continue
   for sz in 48x48 256x256 512x512; do
-    d="$HOME_U/.nix-profile/share/icons/hicolor/$sz/apps"
+    d="$HOME_U/.local/share/icons/hicolor/$sz/apps"
     install -d -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$d"
     install -m 0644 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$src" "$d/$key.png"
   done
   n_icon=$((n_icon + 1))
 done
-sudo -n -u "$DEPLOY_USER" -H env HOME="$HOME_U" XDG_DATA_DIRS="$HOME_U/.nix-profile/share" \
-  "$HOME_U/.nix-profile/bin/gtk-update-icon-cache" -f -t -q "$HOME_U/.nix-profile/share/icons/hicolor" 2>/dev/null || true
-log "icons: registered $n_icon app icons into the hicolor theme"
+as_user env HOME="$HOME_U" XDG_DATA_DIRS="$HOME_U/.local/share:$HOME_U/.nix-profile/share" \
+  "$HOME_U/.nix-profile/bin/gtk-update-icon-cache" -f -t -q "$HOME_U/.local/share/icons/hicolor" 2>/dev/null || true
+log "icons: registered $n_icon app icons into ~/.local/share/icons/hicolor"
 
 # --- Chinese interface via the official i18n mechanism -----------------------
 # Upstream omarchy ships per-language menu catalogs (default/i18n/<code>/

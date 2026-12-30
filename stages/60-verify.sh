@@ -54,6 +54,8 @@ chk "zh-CN i18n catalog present"    test -s /opt/omarchy/default/i18n/zh-CN/menu
 chk "zh session env written"        grep -q 'LANG=zh_CN.UTF-8' "$HOME_U/.config/uwsm/env.d/50-omarchy-language"
 chk "chromium wayland ime flag"     grep -q enable-wayland-ime "$HOME_U/.local/share/applications/chromium-browser.desktop"
 chk "webapp launcher present"      test -x /opt/omarchy/bin/omarchy-launch-webapp
+chk "app icons in user hicolor"     test -f "$HOME_U/.local/share/icons/hicolor/48x48/apps/omarchy-browser.png"
+chk "google icon normalized"        test -f "$HOME_U/.local/share/icons/hicolor/48x48/apps/google-contacts.png"
 chk "vim installed"                test -x "$HOME_U/.nix-profile/bin/vim"
 chk "audio user units installed"   bash -c "test -f $HOME_U/.config/systemd/user/pipewire.socket && test -f $HOME_U/.config/systemd/user/wireplumber.service"
 chk "audio services active"        bash -c "sudo -n -u $DEPLOY_USER -H env XDG_RUNTIME_DIR=/run/user/$UID_N systemctl --user is-active --quiet pipewire.service pipewire-pulse.service wireplumber.service"

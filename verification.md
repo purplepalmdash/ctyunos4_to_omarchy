@@ -812,3 +812,24 @@ ssh 命令行并自杀（本轮踩过），一律用括号技巧。
 
 验证（目标机 192.168.1.63）：`usermod -aG audio test` 后重启 `user@1000`，
 `wpctl status` 出现「内置音频 模拟立体声」，`pw-play` 测试音 rc=0，`mpv --ao=pipewire` 正常。
+
+
+## 记录59（12-24）：应用图标被 nix profile 重建清空 → 改注册到 ~/.local/share/icons（issue #16）
+
+现象：应用网格/dock 大量图标显示为蓝色菱形占位（application-x-executable）；执行过
+`nix profile add` 之后尤为明显。
+
+根因：stage 40 把 19 个应用 PNG 写到 `~/.nix-profile/share/icons/hicolor/<sz>/apps/`，
+该目录属于 nix store 的 profile 环境，每次 `nix profile add/remove` 都会整体重建
+（实测 profile-39 有 39 个图标文件，profile-40/41 为 0）。另外 Google 四件套源文件
+名带空格（`Google Contacts.png`）与 desktop 的 `google-contacts` 匹配不上；
+`hyprforge.desktop` 的 Icon= 硬编码 `/home/vagrant`。
+
+修复：
+- `stages/40-config.sh`：图标改注册到 `~/.local/share/icons/hicolor/<sz>/apps/`；
+  映射 key 做 `空格→连字符`；`gtk-update-icon-cache` 指向用户目录；
+  desktop 安装后把 `/home/vagrant` 重写为 `$HOME_U`；
+- `stages/60-verify.sh`：新增用户 hicolor 图标存在性检查（omarchy-browser / google-contacts）。
+
+验证（目标机 192.168.1.63）：23 个图标落到 `~/.local/share/icons/hicolor/{48,256,512}/apps/`，
+重装/卸载 nix 包后仍在；应用网格图标恢复。
