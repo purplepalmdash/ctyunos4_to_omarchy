@@ -9,6 +9,7 @@ import argparse
 import http.server
 import json
 import os
+import platform
 import pwd
 import re
 import shutil
@@ -24,8 +25,15 @@ BASE = Path(__file__).resolve().parent
 WEB = BASE / "web"
 NIX_BIN = os.environ.get("NIX_APP_STORE_NIX", "/nix/var/nix/profiles/default/bin/nix")
 SNAPSHOT = os.environ.get("NIX_APP_STORE_SNAPSHOT", "/opt/nixpkgs-src")
-NIX_ATTR_PREFIXES = ("legacyPackages.x86_64-linux.", "packages.x86_64-linux.")
 MAX_BODY = 64 * 1024
+
+
+def host_arch():
+    m = platform.machine().lower()
+    return "aarch64" if m in ("aarch64", "arm64") else "x86_64"
+
+
+NIX_ATTR_PREFIXES = (f"legacyPackages.{host_arch()}-linux.", f"packages.{host_arch()}-linux.")
 
 
 def deploy_home():
@@ -91,7 +99,28 @@ def parse_attr(attr_path):
     for p in NIX_ATTR_PREFIXES:
         if attr_path.startswith(p):
             return attr_path[len(p):]
+    # legacyPackages.<any-arch>.<attr> / packages.<any-arch>.<attr>
+    m = re.match(r"^(?:legacyPackages|packages)\.[^.]+\.(.+)$", attr_path)
+    if m:
+        return m.group(1)
+    # The attr itself may contain dots (e.g. wineWow64Packages.stable): prefer
+    # the longest catalog attr that the path is equal to or ends with.
+    matches = [a for a in VALID_ATTRS if attr_path == a or attr_path.endswith("." + a)]
+    if matches:
+        return max(matches, key=len)
     return attr_path.rsplit(".", 1)[-1]
+
+
+def is_local_host(value):
+    """True when a Host header value (or an Origin's netloc) is loopback-local."""
+    if not value:
+        return False
+    host = value.strip().lower()
+    if host.startswith("["):
+        return False
+    if host.count(":") == 1:
+        host = host.rsplit(":", 1)[0]
+    return host in ("127.0.0.1", "localhost")
 
 
 def installed_snapshot():
@@ -268,6 +297,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self._send(code, {"error": msg})
 
     def do_GET(self):
+        # DNS-rebinding guard: only answer requests addressed to a loopback name.
+        if not is_local_host(self.headers.get("Host", "")):
+            return self._error(403, "forbidden host")
         u = urllib.parse.urlparse(self.path)
         path = u.path
         if path == "/api/health":
@@ -315,6 +347,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return self._send(200, fp.read_bytes(), ctype, cache=False)
 
     def do_POST(self):
+        # CSRF / DNS-rebinding guard: a page on another origin must not be able
+        # to drive install/remove. Browsers send Origin on POST and a JSON
+        # Content-Type forces a CORS preflight (which this server never grants).
+        if not is_local_host(self.headers.get("Host", "")):
+            return self._error(403, "forbidden host")
+        origin = self.headers.get("Origin")
+        if origin is not None and not is_local_host(urllib.parse.urlparse(origin).netloc):
+            return self._error(403, "forbidden origin")
+        ctype = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+        if ctype != "application/json":
+            return self._error(415, "Content-Type must be application/json")
         u = urllib.parse.urlparse(self.path)
         if u.path not in ("/api/install", "/api/remove"):
             return self._error(404, "not found")
@@ -328,6 +371,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             payload = json.loads(self.rfile.read(n).decode("utf-8"))
         except Exception:
             return self._error(400, "invalid json")
+        if not isinstance(payload, dict):
+            return self._error(400, "body must be a JSON object")
         attrs = payload.get("attrs")
         if not isinstance(attrs, list) or not attrs or len(attrs) > 60:
             return self._error(400, "attrs must be a non-empty list")
