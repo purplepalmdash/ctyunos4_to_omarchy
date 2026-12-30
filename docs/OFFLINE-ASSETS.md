@@ -97,7 +97,7 @@ VM 实测参考：纯 TUNA 可达时全量约 12–15 分钟。
 1. 看日志开头的 `asset audit:` 块：四行 **OK** + `checksums: all match` 才继续；
    出现 `MISSING`/`MISMATCH` 先修资产（从发布 zip 补）再部署；
    离线交付建议直接用 `sudo bash install.sh --require-assets`（缺资产会直接终止）；
-2. 部署后 `sudo ./deploy.sh --only 60` 期望 `PASS=44 FAIL=0`；
+2. 部署后 `sudo ./deploy.sh --only 60` 期望 `PASS=57 FAIL=0`（检查数随版本增长，以脚本里 `chk` 条数为准）；
 3. 日志里**不应该**出现 github.com 下载行（出现 = 资产缺失走了回退）；
 4. 卸载用 `sudo ./revert_to_ctyunos.sh --yes`（见 AGENT-DEPLOY.md）；
 5. 换资产按第 3 节表格操作，不要手删半截状态目录。

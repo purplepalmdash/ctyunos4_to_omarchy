@@ -35,7 +35,7 @@ sudo bash install.sh      # 无人值守 + 静默、一次跑完；完整日志 
 ```
 
 `install.sh` 是静默入口：不提问，控制台只输出阶段标记、警告和心跳，最后打印
-`==> DONE in N min RESULT: PASS=44 FAIL=0`。要看全过程用 `sudo bash install.sh --verbose`
+`==> DONE in N min RESULT: PASS=57 FAIL=0`。要看全过程用 `sudo bash install.sh --verbose`
 （或 `sudo ./deploy.sh`）。`deploy.sh` 是底层引擎，自身也接受 `--yes` / `--quiet` /
 `--log <file>`。
 
@@ -57,7 +57,7 @@ sudo bash install.sh      # 无人值守 + 静默、一次跑完；完整日志 
 
 | 阶段 | 做什么 |
 |---|---|
-| `00-prereq` | 架构/OS/工具/网络检查；`input`/`render`/`video` 组 |
+| `00-prereq` | 架构/OS/工具/网络检查；`input`/`render`/`video`/`audio` 组 |
 | `10-nix` | 缺则装 Nix 守护进程；substituters + flakes；nixbld 用户；linger |
 | `20-packages` | `nix profile install` 运行时闭包（hyprland、quickshell、chromium、fcitx5、CJK 字体等） |
 | `30-tree` | 下载 omarchy v4.6.0 到 `/opt/omarchy`，应用 `files/overlay/` |
@@ -92,6 +92,9 @@ sudo bash install.sh      # 无人值守 + 静默、一次跑完；完整日志 
 `wireplumber`；见 `/opt/omarchy/bin/omarchy-restart-audio`），并原样移植了 nixpkgs 的 socket
 单元（`pipewire.service` 对它们 `Requires=`），还把上游的蓝牙 wireplumber 调优装进
 `~/.config/wireplumber`。音量面板就是 shell 的音频面板（wpctl）。`vim` 已在包列表里。
+x86_64 上 profile 还会带 `intel-media-driver` + `libva-utils`（来自
+`files/package-list.x86_64.txt`），会话脚本与 `/etc/profile.d/nixarchy-vaapi.sh` 导出
+`LIBVA_DRIVERS_PATH` / `LIBVA_DRIVER_NAME=iHD`，用于 Intel VA-API 硬解。
 
 ## Nix 应用商店
 

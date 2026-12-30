@@ -156,6 +156,11 @@ nix eval --impure --json --expr '
 - 录屏（12-28）：Chromium 打开 bilibili 正常；从 jade-horse 切到 lupine 主题；
   锁屏 → 输密码 → 解锁成功（PAM 链路）；系统菜单可操作（见上方截帧）
 
+> 注：上面几处 `PASS=44` 是当时（检查数 44 项）的记录。x86 侧后续修复（#15–#20）把
+> `60-verify` 加到 57 项（新增 13 项里只有 `vainfo present` 是 x86_64 条件，其余如
+> audio 组、用户图标、idle screensaver、store 等在 aarch64 同样适用），尚未在 Pi 上用
+> 57 项重跑；当前期望值见 `stages/60-verify.sh` 的 `chk` 条数。
+
 ## 注意事项
 
 - 默认空闲 150 秒进屏保、300 秒锁屏并关闭 DPMS 输出；锁屏时 `grim` 之类

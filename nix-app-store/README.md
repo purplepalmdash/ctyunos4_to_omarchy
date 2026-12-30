@@ -8,7 +8,7 @@
 - 首页 Hero + 软件套装 + 全部软件；分类页；软件套装页；已安装页；`#item=` / `#group=` / `#tab=` / `#cat=` 深链
 - 39 个精选软件 / 8 个分类 / 8 个套装（全部 attr 在目标机 nixpkgs 快照逐一验证存在）
 - 安装 / 卸载异步作业：步骤进度 + 实时日志 + 失败提示；已安装自动跳过；priority 冲突自动 `--priority 6` 重试
-- 只监听 127.0.0.1:7788；只允许目录白名单 attr；无需 root；零第三方依赖（系统 python3 标准库 + 原生前端）
+- 只监听 127.0.0.1:7788；只允许目录白名单 attr；校验 Host/Origin/Content-Type（防 CSRF 与 DNS rebinding）；无需 root；零第三方依赖（系统 python3 标准库 + 原生前端）
 
 ## 在交付包中的集成
 
@@ -34,7 +34,7 @@ docs/TESTING.md             # 测试用例与结果
 app/                        # 后端 + 目录 + 前端源码
 launcher/                   # 启动器与 .desktop
 icons/                      # 图标 PNG（48/128/256/512）
-screenshots/                # 无头截图与桌面实拍
+screenshots/                # 无头截图与桌面实拍（目标机生成，未入库）
 tools/make_icon.cjs         # 图标生成脚本（sharp）
 ```
 

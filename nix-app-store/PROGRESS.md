@@ -23,7 +23,7 @@
 | M2 | 需求文档 + 技术设计 + 工期评估 | 已完成 | docs/REQUIREMENTS.md、docs/DESIGN.md |
 | M3 | v1 实现：后端 API + 前端界面 + 软件套装 + 目录 | 已完成 | app/server.py、app/web/*、app/catalog.json（39 项/8 套/8 类） |
 | M4 | 目标机部署 + omarchy 图形入口集成（app grid/菜单） | 已完成 | 启动器、桌面条目、图标、真实窗口验证 |
-| M5 | 测试：API、无头 Chromium 截图、真实安装/卸载闭环 | 已完成 | docs/TESTING.md、screenshots/ 6 张 |
+| M5 | 测试：API、无头 Chromium 截图、真实安装/卸载闭环 | 已完成 | docs/TESTING.md、screenshots/ 6 张（目标机生成，未入库） |
 | M6 | 同步回交付包（overlay + desktop + icon）并复核 | 已完成 | ctyunos-omarchy-online 更新 + 目标机 ~/cty 副本同步 |
 
 ## 进度日志

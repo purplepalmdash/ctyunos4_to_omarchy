@@ -100,9 +100,8 @@ nix-app-store/
 │   ├── build_catalog.py         # 在目标机上生成 catalog.json
 │   └── web/{index.html,style.css,app.js,icon.svg}
 ├── launcher/{nix-app-store,nix-app-store.desktop}
-├── tools/make_icon.mjs          # 生成图标 PNG（本地开发用）
-├── screenshots/                 # 测试截图
-└── deploy.sh                    # 部署到 192.168.1.63 的脚本
+├── tools/make_icon.cjs          # 生成图标 PNG（本地开发用）
+└── screenshots/                 # 测试截图（目标机生成，未入库）
 ```
 
 ## 8. 工期评估

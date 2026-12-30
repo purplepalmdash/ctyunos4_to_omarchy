@@ -16,7 +16,7 @@ cd ctyunos-omarchy-online && sudo bash install.sh
 #    控制台只出阶段标记 / 警告 / 心跳；完整过程写入 install-<时间戳>.log
 #    想看全过程：sudo bash install.sh --verbose（等价 sudo ./deploy.sh --yes）
 
-# 3. 控制台末行出现 ==> DONE in N min  RESULT: PASS=44 FAIL=0 即完成。
+# 3. 控制台末行出现 ==> DONE in N min  RESULT: PASS=57 FAIL=0 即完成。
 #    脚本结束前会自动拉起桌面（kick 步骤），无需重启或手动启动；
 #    开机后同样自启。手动等价：sudo systemctl start nixarchy-desktop.service
 ```
@@ -38,3 +38,5 @@ pgrep -c -f "[H]yprland"                    # 1
 - 失败：看 `deploy.log` 对应 stage 行；耗时分析见 `docs/TIMINGS.md`
 - 校验和见 `assets/SHA256SUMS.txt`
 - 资产使用/换版/全离线办法见 `docs/OFFLINE-ASSETS.md`
+
+> AI生成

@@ -25,9 +25,9 @@
 | T05 卸载 `cowsay` | 作业 done → bin 消失 | done；bin 已不存在；installed 列表恢复 | PASS |
 | T06 非法 attr `../etc/passwd` | 403 拒绝 | HTTP 403 `package not in catalog` | PASS |
 | T07 已安装项再装 | 步骤 skipped，作业 done | `{"status":"done","steps":[{"attr":"chromium","state":"skipped"}]}` | PASS |
-| T08 无头首页截图 | 可见 hero、套装、卡片 | `screenshots/home.png`（1440×2200）显示正常 | PASS |
-| T09 详情弹窗 | 居中弹窗显示描述/特性/版本/按钮 | `screenshots/detail.png`（#item=vlc）居中显示完整 | PASS |
-| T10 已安装页 / 套装页 | 列表与套装正常渲染 | `screenshots/installed.png`、`screenshots/groups.png` | PASS |
+| T08 无头首页截图 | 可见 hero、套装、卡片 | 无头截图正常（1440×2200）；原图目标机生成未入库 | PASS |
+| T09 详情弹窗 | 居中弹窗显示描述/特性/版本/按钮 | #item=vlc 居中显示完整（原图未入库） | PASS |
+| T10 已安装页 / 套装页 | 列表与套装正常渲染 | 已安装页 / 套装页截图正常（原图未入库） | PASS |
 | T11 无头控制台 | 无 Uncaught/TypeError | 控制台日志无相关报错；DOM 断言 8 个 group-card（`#tab=groups`） | PASS |
 | T12 启动器单实例 | 服务未起时自动拉起；重复调用不再起第二个进程 | health 返回 ok；`pgrep -fc server.py` = 1 | PASS |
 | T13 桌面真实启动 | 生成 Chromium 应用窗口 | hyprctl clients：`Nix 应用商店 · omarchy`；进程 `chromium --app=http://127.0.0.1:7788/` | PASS |
@@ -35,7 +35,8 @@
 
 ## 3. 证据路径
 
-- 截图：`nix-app-store/screenshots/{home,detail,installed,groups,desktop_store}.png`
+- 截图：测试时在目标机生成（`screenshots/{home,detail,installed,groups,desktop_store}.png`，
+  **未随仓库入库**；仓库内可复核的是 API 输出、用例记录与静态资源）
 - 服务日志：目标机 `/tmp/nix-app-store.log`
 - 目录产物：`/opt/omarchy/nix-app-store/{server.py,catalog.json,catalog_src.json,web/}`
 

@@ -44,7 +44,8 @@ if [ "$VERBOSE" != 1 ]; then
   if [ "$rc" -eq 0 ] && { [ -z "$verdict" ] || printf '%s' "$verdict" | grep -q 'FAIL=0'; }; then
     echo "==> DONE in ${mins} min  ${verdict:-RESULT not found in log}"
     echo "    desktop : already starting - look at the machine's console (tty1)"
-    echo "    verify  : sudo ./deploy.sh --only 60     (expect PASS=44 FAIL=0)"
+    nchk=$(grep -c '^chk ' stages/60-verify.sh 2>/dev/null || true)
+    echo "    verify  : sudo ./deploy.sh --only 60     (expect PASS=${nchk:-?} FAIL=0)"
     echo "    audio   : wpctl status / systemctl --user is-active pipewire.service"
     echo "    revert  : sudo ./revert_to_ctyunos.sh --yes"
     echo "    log     : $LOG"

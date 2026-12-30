@@ -915,3 +915,35 @@ H.264/HEVC Main+Main10/VP9/VP8/JPEG 等 VLD+EncSlice；`ffmpeg -hwaccel vaapi`�
 health/catalog/installed 正常；cowsay 经 API 安装 5.9s → 卸载闭环；非法 attr 403；
 已装 skipped；无头 Chromium 首页/详情/已安装/套装截图正常且无控制台报错；
 启动器单实例拉起服务；真实桌面出现窗口「Nix 应用商店 · omarchy」。
+
+## 记录64（12-30）：review 跟进 —— 文档口径同步（44→57）+ 商店 server 加固（#21 / #22）
+
+review 9 个新提交（52cc448..5cc393d）后修掉的两类遗留问题。
+
+### #21 文档同步
+- `60-verify` 检查数 44→57（新增 13 项），把"期望输出"口径统一为 `PASS=57 FAIL=0`：README、
+  README.zh-CN、AGENT-DEPLOY、QUICKSTART、docs/OFFLINE-ASSETS、install.sh（改为从
+  `stages/60-verify.sh` 数 `chk` 条数，不再写死）；历史验证里的 PASS=44 保留，ARM64 文档加注
+  "当时 44 项、现 57 项、aarch64 未重跑 57 项"。
+- AGENT-DEPLOY 包数 → 40 个（x86_64 另加 arch 附加包 2 个 = 42），补 audio 组 / 图标不能进
+  ~/.nix-profile / VA-API / sudo secure_path / 应用商店 等 Agent 必知事实；README 补 VA-API 一句
+  与 stage 00 的 audio 组。
+- nix-app-store 文档：screenshots/ 标注"目标机生成，未入库"（README/TESTING/PROGRESS/DESIGN）；
+  DESIGN 目录树 `make_icon.mjs`→`make_icon.cjs`、删掉不存在的 `deploy.sh` 行。
+
+### #22 商店 server 加固（nix-app-store/app/server.py）
+- Host 必须 127.0.0.1/localhost（GET/POST 都查，防 DNS rebinding）；POST 另查 Origin（若带）
+  与 `Content-Type: application/json`（否则 415，阻断跨站简单请求 CSRF）；body 非 JSON 对象
+  → 400（此前 500）。
+- `NIX_ATTR_PREFIXES` 按 `platform.machine()` 生成；`parse_attr` 加
+  `legacyPackages|packages.<any-arch>.` 正则 + 用 VALID_ATTRS 做最长后缀匹配
+  （修 aarch64 上 `wineWow64Packages.stable` 被截成 `stable`）。
+- 本地验证（无 nix 的本机起 server 127.0.0.1:7788 + curl）：health/catalog/index 200；
+  Host evil → 403；Host LOCALHOST → 200；text/plain POST → 415；Origin evil → 403；`[1]` → 400 +
+  提示；合法 JSON + 本地 Origin + 非法 attr → 403 package not in catalog；parse_attr 7 例全对
+  （x86_64 / aarch64 / 带点 attr / 裸 attr / 空串）；`py_compile`、`node --check` 通过。
+
+未动：12-24 的日期（6 个提交集中在 12-30 09:20–09:34，判断是 12-24 完成的工作批量提交，
+不改）；`LIBVA_DRIVER_NAME=iHD` 全局强制（需在目标机验证后再动）；公开 issue 里的内网 IP。
+
+> AI生成

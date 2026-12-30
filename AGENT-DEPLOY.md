@@ -14,7 +14,7 @@ sudo bash install.sh
 - 默认就是**无人值守静默模式**：不提问、不等待输入；控制台只出资源审计、阶段标记、
   警告和心跳，完整过程写入 `install-<时间戳>.log`（agent 读这个文件取详情）。
 - 全程约 11–15 分钟（视网络与 CPU）。结束标志：控制台最后一行
-  `==> DONE in N min  RESULT: PASS=44 FAIL=0`（成功）或 `==> FAILED (exit N)` + 失败行。
+  `==> DONE in N min  RESULT: PASS=57 FAIL=0`（成功）或 `==> FAILED (exit N)` + 失败行。
 - 想看全部输出：`sudo bash install.sh --verbose`；指定日志：`--log /tmp/d.log`；
   其余参数原样透给 deploy.sh（如 `--require-assets`、`--only 60`）。
 - 无 TTY（ssh 远程/agent 执行）时自动进入无人值守；底层引擎也可单独用：
@@ -29,11 +29,11 @@ sudo bash install.sh
 |---|---|---|
 | 00 | 前置：包、持久 journal、用户组 | 天然幂等 |
 | 10 | 离线安装 Nix（assets 内 tarball） | /nix + nix-daemon.service 存在 |
-| 20 | 按 package-list.txt 装 40 个 nix 包 | sig 文件匹配 nixpkgs rev + 包列表 |
+| 20 | 按 package-list.txt 装 40 个 nix 包（x86_64 另加 `package-list.x86_64.txt` 的 intel-media-driver/libva-utils，共 42） | sig 文件匹配 nixpkgs rev + 包列表 |
 | 30 | 解 omarchy 树到 /opt/omarchy | /opt/omarchy/.ctyunos-sig 匹配 |
 | 40 | 主题/壁纸/图标/PAM/输入法/systemd 单元；**当场安装 PAM chkpwd wrapper** | 签名匹配 |
 | 50 | 中文：zh-CN 种子 + fcitx5 拼音 + 字体 | 天然幂等 |
-| 60 | 44 项硬检查 | 天然幂等（验证专用：`sudo ./deploy.sh --only 60`） |
+| 60 | 57 项硬检查 | 天然幂等（验证专用：`sudo ./deploy.sh --only 60`） |
 
 ## 部署后验收（agent 应主动做）
 
@@ -70,7 +70,14 @@ sudo bash install.sh
   7 = 密码不匹配。排查 PAM 用 headless 探针（见 verification.md 记录49 补充4）。
 - 音频守护 = pipewire / pipewire-pulse / wireplumber 三个**用户级**服务；
   `pipewire.service` `Requires=` `pipewire.socket`，缺 socket 单元必启动失败。
-  无 rtkit 时 wireplumber 打 RTKit 告警属无害回退。
+  无 rtkit 时 wireplumber 打 RTKit 告警属无害回退。用户必须在 `audio` 组（`/dev/snd` 是
+  0660 root:audio，否则只有 dummy sink，issue #15）；**图标不能写进 ~/.nix-profile**（profile
+  每次 `nix profile add/remove` 会重建清空，写 `~/.local/share/icons`，issue #16）。
+- x86_64 专属：stage 20 会并读 `files/package-list.$(uname -m).txt`（intel-media-driver、
+  libva-utils）；VA-API 环境变量 `LIBVA_DRIVERS_PATH`/`LIBVA_DRIVER_NAME=iHD` 由会话脚本与
+  `/etc/profile.d/nixarchy-vaapi.sh` 导出。`sudo` 的 secure_path 由 stage 40 追加
+  `$HOME_U/.nix-profile/bin`（`/etc/sudoers.d/90-nix-profile-path`），故 `sudo yt-dlp` 可用。
+  `Nix 应用商店` 是本地 127.0.0.1:7788 服务（`nix-app-store/`），仅装目录白名单 attr。
 - 踢桌面只用 `sudo systemctl restart nixarchy-desktop.service`；**不要** restart
   `nixarchy-user-session.service`（会杀 chromium）；oneshot 单元 `start` 是 no-op，要 `restart`。
 - `/proc/<pid>/comm` 截断 15 字符，匹配进程用 `pgrep -f "^quickshell "` 之类全命令行。
@@ -100,6 +107,7 @@ nix profile；默认再删 /nix + nix-daemon + nixbld。执行后下次启动回
 
 ```
 deploy.sh  stages/  lib/  files/        # 部署脚本与素材
+nix-app-store/                          # Nix 应用商店子项目（GUI，stage 40 装进 /opt/omarchy）
 assets/                                 # 离线资产（nix 2.36.1、nixpkgs 源码、omarchy 4.6.0 树、壁纸）
 README.md QUICKSTART.md                 # 人读文档
 AGENT-DEPLOY.md                         # 本文件（agent 读）

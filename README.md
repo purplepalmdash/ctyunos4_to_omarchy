@@ -45,7 +45,7 @@ sudo bash install.sh      # unattended + quiet, one shot; transcript -> install-
 
 `install.sh` is the silent entry point: no prompts, console shows only stage
 markers / warnings / a heartbeat, and it ends with `==> DONE in N min RESULT:
-PASS=44 FAIL=0`. Use `sudo bash install.sh --verbose` (or `sudo ./deploy.sh`)
+PASS=57 FAIL=0`. Use `sudo bash install.sh --verbose` (or `sudo ./deploy.sh`)
 to stream every step. `deploy.sh` is the underlying engine and accepts
 `--yes` / `--quiet` / `--log <file>` on its own.
 
@@ -68,7 +68,7 @@ Stages can be run individually: `sudo ./deploy.sh --only 20`, `--skip 50`.
 
 | stage | what it does |
 |---|---|
-| `00-prereq` | arch/OS/tools/network checks; `input`/`render`/`video` groups |
+| `00-prereq` | arch/OS/tools/network checks; `input`/`render`/`video`/`audio` groups |
 | `10-nix` | install Nix daemon if missing; substituters + flakes; nixbld users; linger |
 | `20-packages` | `nix profile install` of the runtime closure (hyprland, quickshell, chromium, fcitx5, CJK fonts, …) |
 | `30-tree` | download omarchy v4.6.0 to `/opt/omarchy`, apply `files/overlay/` |
@@ -108,7 +108,11 @@ omarchy manages (`pipewire`, `pipewire-pulse`, `wireplumber`; see
 `/opt/omarchy/bin/omarchy-restart-audio`), with the nixpkgs socket units
 ported verbatim (pipewire.service `Requires=` them) and upstream's bluetooth
 wireplumber tweak installed into `~/.config/wireplumber`. Volume UI is the
-shell's audio panel (wpctl). `vim` ships in the package list.
+shell's audio panel (wpctl). `vim` ships in the package list. On x86_64 the
+profile also carries `intel-media-driver` + `libva-utils` (via
+`files/package-list.x86_64.txt`), and both the session and
+`/etc/profile.d/nixarchy-vaapi.sh` export `LIBVA_DRIVERS_PATH` /
+`LIBVA_DRIVER_NAME=iHD` for Intel VA-API hardware decode.
 
 ## Nix App Store
 
