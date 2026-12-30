@@ -44,7 +44,11 @@ fi
 # The package list is part of the signature too: adding an attr (e.g. jq for
 # omarchy-theme-set) must invalidate the per-attr cache, otherwise the new
 # package is silently skipped on re-runs.
+ARCH_EXTRA_LIST="$REPO_ROOT/files/package-list.$(uname -m).txt"
 SRC_SIG="$SRC_SIG+list:$(sha256sum "$REPO_ROOT/files/package-list.txt" | cut -c1-12)"
+if [ -f "$ARCH_EXTRA_LIST" ]; then
+  SRC_SIG="$SRC_SIG+extra:$(sha256sum "$ARCH_EXTRA_LIST" | cut -c1-12)"
+fi
 if [ ! -f "$S20" ] || [ "$(head -1 "$S20" 2>/dev/null)" != "sig=$SRC_SIG" ]; then
   : > "$S20"
   echo "sig=$SRC_SIG" >> "$S20"
@@ -52,6 +56,12 @@ if [ ! -f "$S20" ] || [ "$(head -1 "$S20" 2>/dev/null)" != "sig=$SRC_SIG" ]; the
 fi
 
 mapfile -t PKGS < <(grep -vE '^\s*(#|$)' "$REPO_ROOT/files/package-list.txt")
+# Optional per-architecture extras (e.g. intel-media-driver on x86_64 only).
+if [ -f "$ARCH_EXTRA_LIST" ]; then
+  mapfile -t ARCH_EXTRA_PKGS < <(grep -vE '^\s*(#|$)' "$ARCH_EXTRA_LIST")
+  PKGS+=("${ARCH_EXTRA_PKGS[@]}")
+  log "arch extra packages ($(uname -m)): ${ARCH_EXTRA_PKGS[*]}"
+fi
 [ "${#PKGS[@]}" -gt 0 ] || die "package list empty"
 
 REFS=()

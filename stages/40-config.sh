@@ -25,6 +25,9 @@ chown -R "$DEPLOY_USER:$DEPLOY_USER" "$HOME_U/.local" "$HOME_U/.config" 2>/dev/n
 # --- session entry points -------------------------------------------------
 install -m 0755 "$REPO_ROOT/files/session/nixarchy-session.sh" /usr/local/bin/nixarchy-session.sh
 install -m 0755 "$REPO_ROOT/files/session/nixarchy-pam-wrappers.sh" /usr/local/bin/nixarchy-pam-wrappers.sh
+# Intel VA-API driver path for login shells (the desktop session exports the
+# same two vars from nixarchy-session.sh; SSH/console shells get them here).
+install -m 0644 "$REPO_ROOT/files/profile.d/nixarchy-vaapi.sh" /etc/profile.d/nixarchy-vaapi.sh
 
 # --- system units ----------------------------------------------------------
 for u in nixarchy-desktop.service nixarchy-runtime.service nixarchy-pam-wrappers.service polkit-agent-helper.socket; do

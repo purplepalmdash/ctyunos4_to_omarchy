@@ -1,0 +1,5 @@
+# x86_64-only extras, merged by stages/20-packages.sh after files/package-list.txt.
+# intel-media-driver (iHD VA-API driver) is x86_64-only in nixpkgs (it does not
+# evaluate on aarch64), and Raspberry Pi has no VA-API anyway.
+intel-media-driver
+libva-utils

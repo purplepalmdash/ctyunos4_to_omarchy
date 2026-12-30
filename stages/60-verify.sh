@@ -55,6 +55,9 @@ chk "zh session env written"        grep -q 'LANG=zh_CN.UTF-8' "$HOME_U/.config/
 chk "chromium wayland ime flag"     grep -q enable-wayland-ime "$HOME_U/.local/share/applications/chromium-browser.desktop"
 chk "webapp launcher present"      test -x /opt/omarchy/bin/omarchy-launch-webapp
 chk "idle screensaver patched"      grep -q 'GLib.unix_fd_add_full' /opt/omarchy/shell/plugins/services/idle/screensaver.py
+chk "vaapi profile.d installed"     test -f /etc/profile.d/nixarchy-vaapi.sh
+chk "session exports LIBVA vars"    grep -q LIBVA_DRIVERS_PATH /usr/local/bin/nixarchy-session.sh
+chk "vainfo present (x86_64)"       bash -c "test \"\$(uname -m)\" != x86_64 || test -x \"$HOME_U/.nix-profile/bin/vainfo\""
 chk "app icons in user hicolor"     test -f "$HOME_U/.local/share/icons/hicolor/48x48/apps/omarchy-browser.png"
 chk "google icon normalized"        test -f "$HOME_U/.local/share/icons/hicolor/48x48/apps/google-contacts.png"
 chk "vim installed"                test -x "$HOME_U/.nix-profile/bin/vim"

@@ -34,6 +34,14 @@ export GTK_IM_MODULE=fcitx
 export QT_IM_MODULE=fcitx
 export XMODIFIERS=@im=fcitx
 
+# Intel VA-API hardware video decode/encode (UHD 630 / Gen9.5). The iHD
+# driver ships in ~/.nix-profile/lib/dri (intel-media-driver), a path libva
+# does not search by default; expose it to every desktop-spawned app.
+if [ -d "$HOME/.nix-profile/lib/dri" ]; then
+  export LIBVA_DRIVERS_PATH="$HOME/.nix-profile/lib/dri${LIBVA_DRIVERS_PATH:+:$LIBVA_DRIVERS_PATH}"
+  export LIBVA_DRIVER_NAME="${LIBVA_DRIVER_NAME:-iHD}"
+fi
+
 HYPR="$(ls -d "$HOME"/.nix-profile/bin/start-hyprland 2>/dev/null | head -1)"
 [ -n "$HYPR" ] || HYPR="$(ls -d /nix/store/*-hyprland-*/bin/start-hyprland 2>/dev/null | head -1)"
 OMCFG="$TREE/config/hypr/hyprland.lua"
@@ -68,7 +76,8 @@ if [ -n "$WL" ]; then
   [ -n "$HIS" ] && export HYPRLAND_INSTANCE_SIGNATURE="$HIS"
   systemctl --user import-environment WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE \
     XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE OMARCHY_PATH PATH \
-    XDG_DATA_DIRS GTK_IM_MODULE QT_IM_MODULE XMODIFIERS || true
+    XDG_DATA_DIRS GTK_IM_MODULE QT_IM_MODULE XMODIFIERS \
+    LIBVA_DRIVERS_PATH LIBVA_DRIVER_NAME || true
 fi
 
 systemctl --user start graphical-session.target || true

@@ -852,3 +852,27 @@ CTyunOS 的 `/usr/bin/python3`（3.11）+ glib2 2.78.3 未打包 `GLibUnix-2.0.t
 
 验证（目标机 192.168.1.63）：journal 出现 `app-inhibitors: none`；VLC / SMPlayer 播放时
 `app-inhibitors: vlc` / `smplayer`，300s 空闲不再锁屏（旧 VLC 进程需重开一次才会上报）。
+
+## 记录61（12-24）：开启 Intel VA-API 硬解（issue #18）
+
+现象：x86_64（UHD 630）上 VLC/mpv/ffmpeg 只能 CPU 软解，`vainfo` 报
+`va_openDriver() returns -1`；Mesa 闭包的 `/run/opengl-driver/lib/dri` 无 iHD 驱动。
+
+根因：Nix 栈的 VA-API 驱动在独立包 `intel-media-driver`（驱动落在
+`~/.nix-profile/lib/dri/iHD_drv_video.so`），libva 默认只搜 `/usr/lib/dri` 与
+`/run/opengl-driver/lib/dri`。注意 `intel-media-driver` 在 aarch64 上无法求值，
+不能进公共 package-list。
+
+修复：
+- `stages/20-packages.sh`：支持按架构附加包清单 `files/package-list.<arch>.txt`
+  （并入包数量与 SRC_SIG）；新增 `files/package-list.x86_64.txt`：
+  `intel-media-driver`、`libva-utils`（aarch64 不受影响）；
+- 新增 `files/profile.d/nixarchy-vaapi.sh`（登录 shell 导出
+  `LIBVA_DRIVERS_PATH=$HOME/.nix-profile/lib/dri`、`LIBVA_DRIVER_NAME=iHD`，去重）；
+- `files/session/nixarchy-session.sh`：桌面会话同样 export 并加入
+  `systemctl --user import-environment`；
+- `stages/40-config.sh` 安装 profile.d；`stages/60-verify.sh` 增加检查。
+
+验证（目标机 192.168.1.63）：`vainfo` 显示 `Intel iHD driver 26.3.5`，支持
+H.264/HEVC Main+Main10/VP9/VP8/JPEG 等 VLD+EncSlice；`ffmpeg -hwaccel vaapi`、
+`mpv --hwdec=vaapi`（`vaapi[nv12]`）、VLC（`trying format vaapi`）均走硬解。
