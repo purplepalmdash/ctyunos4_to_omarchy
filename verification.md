@@ -796,3 +796,19 @@ ssh 命令行并自杀（本轮踩过），一律用括号技巧。
 - `--only 60`：`RESULT: PASS=44 FAIL=0`。
 
 > AI生成
+
+
+## 记录58（12-24）：桌面无音频（二）— 用户未加入 audio 组（issue #15）
+
+现象：192.168.1.63 首部署后 `wpctl status` 只有「虚拟输出」占位 sink，无声卡硬件 sink；
+`/proc/asound/cards` 与 `dmesg` 正常（ALC623），pipewire/wireplumber 服务在跑。
+
+根因：`/dev/snd/*` 为 `root:audio 0660`，`stage 00` 组循环只有 `input render video`，
+`test` 不在 `audio` 组 → WirePlumber 打不开 HDA codec（#2 补齐了 socket/enable/start，漏了组）。
+
+修复：
+- `stages/00-prereq.sh` 组循环加 `audio`；
+- `stages/60-verify.sh` 新增 `group audio` / `user in audio` 检查。
+
+验证（目标机 192.168.1.63）：`usermod -aG audio test` 后重启 `user@1000`，
+`wpctl status` 出现「内置音频 模拟立体声」，`pw-play` 测试音 rc=0，`mpv --ao=pipewire` 正常。

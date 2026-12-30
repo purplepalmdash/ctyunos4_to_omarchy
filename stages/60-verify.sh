@@ -32,7 +32,9 @@ chk "linger enabled"                loginctl show-user "$DEPLOY_USER" -p Linger 
 chk "group input"                   getent group input
 chk "group render"                  getent group render
 chk "group video"                   getent group video
+chk "group audio"                   getent group audio
 chk "user in input"                 id -nG "$DEPLOY_USER"
+chk "user in audio"                 bash -c "id -nG '$DEPLOY_USER' | grep -qw audio"
 chk "runtime unit enabled"          systemctl is-enabled nixarchy-runtime.service
 chk "opengl-driver exposed"         test -e /run/opengl-driver
 chk "chromium desktop entry"        test -f "$HOME_U/.nix-profile/share/applications/chromium-browser.desktop"

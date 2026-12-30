@@ -24,7 +24,9 @@ id "$DEPLOY_USER" >/dev/null 2>&1 || die "target user '$DEPLOY_USER' does not ex
 log "target user: $DEPLOY_USER (uid $(deploy_uid))"
 
 # Groups Hyprland/libinput need on CTyunOS (created when absent).
-for g in input render video; do
+# audio: /dev/snd/* is root:audio 0660 — without membership wireplumber can
+# only create a dummy sink (no sound), even when pipewire is running.
+for g in input render video audio; do
   if getent group "$g" >/dev/null; then
     log "group $g: present"
   else
