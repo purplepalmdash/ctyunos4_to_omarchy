@@ -876,3 +876,17 @@ CTyunOS 的 `/usr/bin/python3`（3.11）+ glib2 2.78.3 未打包 `GLibUnix-2.0.t
 验证（目标机 192.168.1.63）：`vainfo` 显示 `Intel iHD driver 26.3.5`，支持
 H.264/HEVC Main+Main10/VP9/VP8/JPEG 等 VLD+EncSlice；`ffmpeg -hwaccel vaapi`、
 `mpv --hwdec=vaapi`（`vaapi[nv12]`）、VLC（`trying format vaapi`）均走硬解。
+
+## 记录62（12-24）：sudo 找不到 nix profile 命令（issue #19）
+
+现象：`which yt-dlp` 有输出，但 `sudo yt-dlp --help` 报 `sudo: yt-dlp：找不到命令`。
+
+根因：sudo 把 PATH 重置为 secure_path
+`/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`，不含 `~/.nix-profile/bin`。
+
+修复：`stages/40-config.sh` 幂等写入 `/etc/sudoers.d/90-nix-profile-path`（0440）：
+尊重机器上已有的 secure_path，追加 `$HOME_U/.nix-profile/bin`，`visudo -cf` 校验失败
+自动回滚；`stages/60-verify.sh` 增加检查。
+
+验证（目标机 192.168.1.63）：`sudo printenv PATH` 末尾包含 `/home/test/.nix-profile/bin`，
+`sudo yt-dlp --help` 正常输出 Usage。

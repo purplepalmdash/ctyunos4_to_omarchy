@@ -95,6 +95,31 @@ if grep -q '@' /etc/pam.d/omarchy-lock-password; then
 fi
 log "PAM lock service written (linux-pam: $LINUX_PAM)"
 
+# --- sudo finds nix-profile binaries (issue #19) ------------------------------
+# sudo resets PATH to secure_path (no ~/.nix-profile/bin), so `sudo yt-dlp` /
+# `sudo intel_gpu_top` fail with "command not found" even though `which` finds
+# them. Extend secure_path in a validated drop-in (keep an existing value if
+# one is already configured on this machine).
+if command -v visudo >/dev/null 2>&1; then
+  _sp="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+  _cur="$(grep -rhoE 'secure_path="[^"]+"' /etc/sudoers /etc/sudoers.d 2>/dev/null | head -1 | sed -E 's/^secure_path="(.*)"$/\1/')"
+  [ -n "$_cur" ] && _sp="$_cur"
+  case ":$_sp:" in *":$HOME_U/.nix-profile/bin:"*) ;; *) _sp="$_sp:$HOME_U/.nix-profile/bin" ;; esac
+  if ! grep -q "$HOME_U/.nix-profile/bin" /etc/sudoers.d/90-nix-profile-path 2>/dev/null; then
+    printf 'Defaults secure_path="%s"\n' "$_sp" > /etc/sudoers.d/90-nix-profile-path
+    chmod 0440 /etc/sudoers.d/90-nix-profile-path
+    if ! visudo -cf /etc/sudoers.d/90-nix-profile-path >/dev/null 2>&1; then
+      rm -f /etc/sudoers.d/90-nix-profile-path
+      warn "sudoers drop-in invalid; skipped secure_path change"
+    else
+      log "sudo: secure_path includes $HOME_U/.nix-profile/bin"
+    fi
+  fi
+  if command -v visudo >/dev/null 2>&1 && ! visudo -c >/dev/null 2>&1; then
+    die "sudoers validation failed after writing 90-nix-profile-path"
+  fi
+fi
+
 # --- theme retint helpers in /usr/bin (issue #14) ----------------------------
 # omarchy-theme-set-browser / -splash re-exec their privileged writers through
 # /usr/bin/omarchy-theme-set-{browser-policy,splash-colors} (PACKAGED_PATH)
