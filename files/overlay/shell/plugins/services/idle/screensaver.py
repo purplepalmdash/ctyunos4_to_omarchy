@@ -22,8 +22,13 @@ import gi
 warnings.filterwarnings("ignore", message=".*register_object is deprecated.*")
 
 gi.require_version("Gio", "2.0")
-gi.require_version("GLibUnix", "2.0")
-from gi.repository import Gio, GLib, GLibUnix  # noqa: E402
+# CTyunOS 4 ships glib2 without the GLibUnix-2.0 typelib, so the upstream
+# `gi.require_version("GLibUnix", "2.0")` raises ValueError and this helper
+# dies with exit code 1 every 5s — leaving org.freedesktop.ScreenSaver unowned,
+# so video players cannot inhibit idle and the desktop locks during playback.
+# PyGObject's GLib namespace already exposes unix_fd_add_full/unix_signal_add,
+# which are the only two extended-namespace APIs this script uses.
+from gi.repository import Gio, GLib  # noqa: E402
 
 NAME = "org.freedesktop.ScreenSaver"
 
@@ -189,15 +194,15 @@ def main():
     on_name_lost,
   )
 
-  GLibUnix.fd_add_full(
+  GLib.unix_fd_add_full(
     GLib.PRIORITY_DEFAULT,
     sys.stdin.fileno(),
     GLib.IOCondition.IN | GLib.IOCondition.HUP | GLib.IOCondition.ERR,
     on_stdin,
     loop,
   )
-  GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, lambda: (loop.quit(), GLib.SOURCE_REMOVE)[1])
-  GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, signal.SIGINT, lambda: (loop.quit(), GLib.SOURCE_REMOVE)[1])
+  GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, lambda: (loop.quit(), GLib.SOURCE_REMOVE)[1])
+  GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGINT, lambda: (loop.quit(), GLib.SOURCE_REMOVE)[1])
 
   if not publish():
     return 0

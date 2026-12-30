@@ -833,3 +833,22 @@ ssh 命令行并自杀（本轮踩过），一律用括号技巧。
 
 验证（目标机 192.168.1.63）：23 个图标落到 `~/.local/share/icons/hicolor/{48,256,512}/apps/`，
 重装/卸载 nix 包后仍在；应用网格图标恢复。
+
+## 记录60（12-24）：播放视频时自动锁屏 — screensaver.py 缺 GLibUnix typelib（issue #17）
+
+现象：VLC 播放 4K 视频期间约 5 分钟（shell.json idle: screensaver 150s / lock 300s）
+自动锁屏，播放器没有抑制 idle。
+
+根因：omarchy idle 服务的 ScreenSaver D-Bus 助手
+`shell/plugins/services/idle/screensaver.py` 开头 `gi.require_version("GLibUnix", "2.0")`；
+CTyunOS 的 `/usr/bin/python3`（3.11）+ glib2 2.78.3 未打包 `GLibUnix-2.0.typelib`，
+脚本启动即抛 `ValueError: Namespace GLibUnix not available`（exit 1），idle 服务每 5s
+重启，一直无人持有 `org.freedesktop.ScreenSaver`，VLC/SMPlayer 的 Inhibit 失败
+（journal：`process-exit: screensaver-inhibit exitCode=1`）。
+
+修复：该脚本只用到 `GLibUnix.fd_add_full` / `GLibUnix.signal_add`，PyGObject 的 GLib
+已提供等价 API —— overlay `screensaver.py` 去掉 GLibUnix 依赖，改用
+`GLib.unix_fd_add_full` / `GLib.unix_signal_add`；`stage 60` 增加 overlay 文件检查。
+
+验证（目标机 192.168.1.63）：journal 出现 `app-inhibitors: none`；VLC / SMPlayer 播放时
+`app-inhibitors: vlc` / `smplayer`，300s 空闲不再锁屏（旧 VLC 进程需重开一次才会上报）。

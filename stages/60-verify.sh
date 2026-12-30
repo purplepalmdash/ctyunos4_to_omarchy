@@ -54,6 +54,7 @@ chk "zh-CN i18n catalog present"    test -s /opt/omarchy/default/i18n/zh-CN/menu
 chk "zh session env written"        grep -q 'LANG=zh_CN.UTF-8' "$HOME_U/.config/uwsm/env.d/50-omarchy-language"
 chk "chromium wayland ime flag"     grep -q enable-wayland-ime "$HOME_U/.local/share/applications/chromium-browser.desktop"
 chk "webapp launcher present"      test -x /opt/omarchy/bin/omarchy-launch-webapp
+chk "idle screensaver patched"      grep -q 'GLib.unix_fd_add_full' /opt/omarchy/shell/plugins/services/idle/screensaver.py
 chk "app icons in user hicolor"     test -f "$HOME_U/.local/share/icons/hicolor/48x48/apps/omarchy-browser.png"
 chk "google icon normalized"        test -f "$HOME_U/.local/share/icons/hicolor/48x48/apps/google-contacts.png"
 chk "vim installed"                test -x "$HOME_U/.nix-profile/bin/vim"
