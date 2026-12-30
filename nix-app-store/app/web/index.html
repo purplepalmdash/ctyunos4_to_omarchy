@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nix 应用商店 · omarchy</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-icon" id="brandIcon"></span>
+    <div class="brand-text">
+      <h1>Nix 应用商店</h1>
+      <span class="brand-sub">omarchy 软件中心 · 本地 nixpkgs 快照</span>
+    </div>
+  </div>
+  <nav class="tabs" id="tabs">
+    <button class="tab active" data-tab="home">首页</button>
+    <button class="tab" data-tab="categories">分类</button>
+    <button class="tab" data-tab="groups">软件套装</button>
+    <button class="tab" data-tab="installed">已安装 <span class="tab-count" id="installedCount">0</span></button>
+  </nav>
+  <div class="search-box">
+    <span class="search-ic" id="searchIcon"></span>
+    <input id="searchInput" type="search" placeholder="搜索软件或套装…" autocomplete="off" spellcheck="false">
+    <button class="search-clear" id="searchClear" hidden>×</button>
+  </div>
+</header>
+
+<main id="view" class="view"></main>
+
+<dialog id="detail" class="detail-dialog">
+  <div id="detailBody"></div>
+</dialog>
+
+<section id="jobPanel" class="job-panel" hidden>
+  <div class="job-head">
+    <div class="job-title"><span class="job-spinner" id="jobSpinner"></span><span id="jobTitle">正在处理…</span></div>
+    <button class="job-close" id="jobClose">×</button>
+  </div>
+  <div class="job-progress"><div class="job-progress-bar" id="jobBar"></div></div>
+  <ul class="job-steps" id="jobSteps"></ul>
+  <pre class="job-log" id="jobLog"></pre>
+</section>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="/app.js"></script>
+</body>
+</html>

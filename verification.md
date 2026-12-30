@@ -890,3 +890,28 @@ H.264/HEVC Main+Main10/VP9/VP8/JPEG 等 VLD+EncSlice；`ffmpeg -hwaccel vaapi`�
 
 验证（目标机 192.168.1.63）：`sudo printenv PATH` 末尾包含 `/home/test/.nix-profile/bin`，
 `sudo yt-dlp --help` 正常输出 Usage。
+
+## 记录63（12-24）：新增子项目 Nix 应用商店 v1（issue #20）
+
+需求：CTyunOS 用户多为 Nix 小白，需要“应用市场”式的图形化安装/卸载入口。
+调研现成方案（Nix Software Center / nix-gui / nix-index 等）均不在本地快照、需 GitHub、
+已停更且无中文/无软件套装 → 自研轻量本地商店（零第三方依赖：系统 python3 标准库 + 原生 SPA）。
+
+实现（`nix-app-store/` 子项目）：
+- `app/server.py`：127.0.0.1:7788，`/api/health|catalog|installed|install|remove|job/<id>`；
+  白名单 attr 校验（非法 403）、无 shell 调用、异步作业队列（单 worker 串行）、
+  priority 冲突自动 `--priority 6` 重试；
+- `app/web/*`：首页 / 分类 / 软件套装 / 已安装 / 详情弹窗 / 进度与日志 / 搜索 / hash 深链；
+- `app/catalog_src.json` + `build_catalog.py`（目标机 nix eval 生成 `catalog.json`）：
+  39 个精选包 / 8 分类 / 8 软件套装，0 missing；
+- `launcher/nix-app-store`：health 检查 → setsid 拉起服务 → `omarchy-launch-webapp` 打开
+  Chromium 应用窗口；
+- `stages/40-config.sh`：安装 app 到 `/opt/omarchy/nix-app-store`、启动器到
+  `/opt/omarchy/bin/nix-app-store`；desktop 条目 `files/applications/nix-app-store.desktop`
+  与图标 `files/overlay/applications/icons/nix-app-store.png` 复用现有注册逻辑；
+- `stages/60-verify.sh`：新增 4 项存在性检查。
+
+测试（192.168.1.63，详见 `nix-app-store/docs/TESTING.md` T00–T14）：静态检查通过；
+health/catalog/installed 正常；cowsay 经 API 安装 5.9s → 卸载闭环；非法 attr 403；
+已装 skipped；无头 Chromium 首页/详情/已安装/套装截图正常且无控制台报错；
+启动器单实例拉起服务；真实桌面出现窗口「Nix 应用商店 · omarchy」。

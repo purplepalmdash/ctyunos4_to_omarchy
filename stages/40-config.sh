@@ -25,6 +25,20 @@ chown -R "$DEPLOY_USER:$DEPLOY_USER" "$HOME_U/.local" "$HOME_U/.config" 2>/dev/n
 # --- session entry points -------------------------------------------------
 install -m 0755 "$REPO_ROOT/files/session/nixarchy-session.sh" /usr/local/bin/nixarchy-session.sh
 install -m 0755 "$REPO_ROOT/files/session/nixarchy-pam-wrappers.sh" /usr/local/bin/nixarchy-pam-wrappers.sh
+
+# --- Nix 应用商店 subproject (nix-app-store/, issue #20) ---------------------
+# Local web app (Python stdlib server + vanilla SPA) installed into the omarchy
+# tree; the desktop entry + icon are installed by the application loop below.
+if [ -f "$REPO_ROOT/nix-app-store/app/server.py" ]; then
+  install -d /opt/omarchy/nix-app-store
+  cp -a "$REPO_ROOT/nix-app-store/app/." /opt/omarchy/nix-app-store/
+  rm -rf /opt/omarchy/nix-app-store/__pycache__
+  chmod -R a+rX /opt/omarchy/nix-app-store
+  install -m 0755 "$REPO_ROOT/nix-app-store/launcher/nix-app-store" /opt/omarchy/bin/nix-app-store
+  log "nix-app-store: installed /opt/omarchy/nix-app-store + bin/nix-app-store"
+else
+  warn "nix-app-store subproject not found in repo; skipped"
+fi
 # Intel VA-API driver path for login shells (the desktop session exports the
 # same two vars from nixarchy-session.sh; SSH/console shells get them here).
 install -m 0644 "$REPO_ROOT/files/profile.d/nixarchy-vaapi.sh" /etc/profile.d/nixarchy-vaapi.sh

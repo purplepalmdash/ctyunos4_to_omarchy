@@ -1,0 +1,33 @@
+#!/bin/bash
+# Nix 应用商店启动器（omarchy 桌面入口调用）
+# 1) 若本地服务未运行则在后台拉起（仅监听 127.0.0.1:7788）
+# 2) 用 omarchy 的 webapp 启动器打开独立窗口（继承 chromium 标志与输入法）
+set -u
+export PATH="/opt/omarchy/bin:$HOME/.nix-profile/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+PORT="${NIX_STORE_PORT:-7788}"
+APP_DIR="${NIX_APP_STORE_DIR:-/opt/omarchy/nix-app-store}"
+URL="http://127.0.0.1:${PORT}/"
+
+if ! curl -sf -m 1 "${URL}api/health" >/dev/null 2>&1; then
+  setsid nohup /usr/bin/python3 "${APP_DIR}/server.py" --port "$PORT" \
+    >"/tmp/nix-app-store.log" 2>&1 </dev/null &
+  for _ in $(seq 1 40); do
+    curl -sf -m 1 "${URL}api/health" >/dev/null 2>&1 && break
+    sleep 0.2
+  done
+  if ! curl -sf -m 1 "${URL}api/health" >/dev/null 2>&1; then
+    echo "nix-app-store: 本地服务启动失败，日志：/tmp/nix-app-store.log" >&2
+    exit 1
+  fi
+fi
+
+if command -v omarchy-launch-webapp >/dev/null 2>&1; then
+  exec omarchy-launch-webapp "$URL"
+fi
+for c in chromium chromium-browser google-chrome; do
+  if command -v "$c" >/dev/null 2>&1; then
+    exec "$c" --app="$URL" --class=nix-app-store
+  fi
+done
+echo "nix-app-store: 未找到可用浏览器，请手动访问 ${URL}" >&2
+exit 1

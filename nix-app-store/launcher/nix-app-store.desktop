@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Nix 应用商店
+Name[en]=Nix App Store
+GenericName=Software Center
+Comment=图形化安装、维护与卸载 Nix 软件包及软件套装
+Exec=/opt/omarchy/bin/nix-app-store
+Icon=nix-app-store
+Terminal=false
+Categories=System;PackageManager;
+Keywords=nix;store;app;package;软件;商店;应用;安装;卸载;
+StartupNotify=false
+StartupWMClass=crx_nix_store

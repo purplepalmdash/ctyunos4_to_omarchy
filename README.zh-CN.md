@@ -93,6 +93,12 @@ sudo bash install.sh      # 无人值守 + 静默、一次跑完；完整日志 
 单元（`pipewire.service` 对它们 `Requires=`），还把上游的蓝牙 wireplumber 调优装进
 `~/.config/wireplumber`。音量面板就是 shell 的音频面板（wpctl）。`vim` 已在包列表里。
 
+## Nix 应用商店
+
+随包发布的图形化 Nix 软件商店（子项目目录 [`nix-app-store/`](nix-app-store/)）：中文界面、图文卡片、
+8 个分类、8 个软件套装（39 个精选包）、搜索、安装/卸载与作业进度日志，全部走本地 nixpkgs 快照
+（用户级 `nix profile`，无需 root）。在 omarchy 应用网格里点「Nix 应用商店」即可打开。
+
 ## 卸载回裸机
 
 `revert_to_ctyunos.sh` 是 `deploy.sh` 的精确逆操作：删除桌面树、所有已启用的服务（系统级 +

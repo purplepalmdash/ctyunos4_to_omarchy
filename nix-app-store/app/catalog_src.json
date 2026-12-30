@@ -1,0 +1,303 @@
+{
+  "meta": {
+    "snapshot": "/opt/nixpkgs-src",
+    "rev": "1e69be93f90631933f1b6cb823bc985c152d2575",
+    "source": "本地 nixpkgs 快照 + 清华 TUNA 缓存"
+  },
+  "categories": [
+    { "id": "media", "name": "影音娱乐", "icon": "film", "color": "#ff6b9d", "desc": "播放器、下载与影音工具" },
+    { "id": "dev", "name": "开发工具", "icon": "code", "color": "#7aa2f7", "desc": "编辑器、终端与开发环境" },
+    { "id": "net", "name": "网络冲浪", "icon": "globe", "color": "#5ad1e6", "desc": "浏览器、下载与同步工具" },
+    { "id": "graphics", "name": "图形图像", "icon": "image", "color": "#f7a76c", "desc": "图像处理、视频转码与绘图" },
+    { "id": "games", "name": "游戏娱乐", "icon": "gamepad", "color": "#b48ef2", "desc": "Wine、游戏与显卡测试" },
+    { "id": "office", "name": "办公效率", "icon": "doc", "color": "#6bd38b", "desc": "文档转换、OCR 与计算器" },
+    { "id": "system", "name": "系统工具", "icon": "wrench", "color": "#8fa3bf", "desc": "硬件监控、GPU 与系统诊断" },
+    { "id": "fun", "name": "趣味小工具", "icon": "sparkle", "color": "#f2cf63", "desc": "命令行玩具与彩蛋" }
+  ],
+  "items": [
+    {
+      "id": "vlc", "attr": "vlc", "name": "VLC 媒体播放器", "cat": "media", "icon": "film",
+      "summary": "万能播放器，MKV / MP4 / 直播流通吃",
+      "desc": "开源跨平台多媒体播放器，内置完整解码链，几乎能播放任何格式的音视频文件、光盘与网络流。",
+      "features": ["几乎全格式支持（H.264 / HEVC / VP9 / AV1 等）", "字幕、音轨、倍速与网络播放", "搭配 VA-API 硬解，1080p 播放更省电"]
+    },
+    {
+      "id": "smplayer", "attr": "smplayer", "name": "SMPlayer 播放器", "cat": "media", "icon": "play",
+      "summary": "mpv 图形前端，记忆播放进度",
+      "desc": "轻量好用的图形播放器，底层使用 mpv 引擎，支持硬件加速、字幕在线匹配和播放进度记忆。",
+      "features": ["自动记忆上次播放位置", "支持 mpv 的高级音频/视频选项", "界面简洁，快捷键丰富"]
+    },
+    {
+      "id": "mpv", "attr": "mpv", "name": "mpv 播放器", "cat": "media", "icon": "play",
+      "summary": "极简高性能播放引擎，命令行/脚本友好",
+      "desc": "广受高级用户喜爱的播放器，画面精细、性能强悍，也常作为其它播放器的后端引擎。",
+      "features": ["高质量视频渲染与去隔行", "VA-API 硬件解码", "强大的配置脚本生态"]
+    },
+    {
+      "id": "yt-dlp", "attr": "yt-dlp", "name": "yt-dlp 视频下载器", "cat": "media", "icon": "download",
+      "summary": "在线视频 / 音频下载利器",
+      "desc": "youtube-dl 的活跃分支，支持上千个站点的视频下载与转存。",
+      "features": ["支持高清视频与音频分离下载", "可单独提取字幕与封面", "断点续传与批量下载"]
+    },
+    {
+      "id": "git", "attr": "git", "name": "Git 版本管理", "cat": "dev", "icon": "code",
+      "summary": "代码版本控制必备工具",
+      "desc": "分布式版本控制系统，管理代码变更、分支与协作开发的基础设施。",
+      "features": ["本地分支与历史管理", "支持 GitHub/GitLab 等远端协作", "内置强大补丁与变基工具"]
+    },
+    {
+      "id": "neovim", "attr": "neovim", "name": "Neovim 编辑器", "cat": "dev", "icon": "terminal",
+      "summary": "现代 Vim，终端里的全能编辑器",
+      "desc": "Vim 的现代化重构版本，内置 LSP、Lua 配置与极速响应，是终端开发者的首选。",
+      "features": ["Vim 键位与现代插件生态", "内置 LSP / Tree-sitter", "极低内存占用"]
+    },
+    {
+      "id": "tmux", "attr": "tmux", "name": "tmux 终端复用", "cat": "dev", "icon": "terminal",
+      "summary": "一个终端窗口里开多个会话",
+      "desc": "终端会话管理与分屏工具，断开 SSH 后长时间任务也不会中断。",
+      "features": ["会话、窗口、窗格多层管理", "断线重连保留现场", "可脚本化与远程操控"]
+    },
+    {
+      "id": "ripgrep", "attr": "ripgrep", "name": "ripgrep 搜索", "cat": "dev", "icon": "search",
+      "summary": "极速全文检索工具 rg",
+      "desc": "用 Rust 编写的高性能正则搜索工具，默认尊重 .gitignore，速度远超 grep。",
+      "features": ["毫秒级搜索大仓库", "自动忽略二进制与版本库目录", "支持 PCRE2 与多编码"]
+    },
+    {
+      "id": "fd", "attr": "fd", "name": "fd 文件查找", "cat": "dev", "icon": "search",
+      "summary": "更友好的 find 替代品",
+      "desc": "语法简洁、带彩色输出的文件查找工具，默认忽略隐藏文件与 .gitignore。",
+      "features": ["简洁的模糊搜索语法", "并行遍历，速度更快", "支持按扩展名、类型与时间过滤"]
+    },
+    {
+      "id": "python3", "attr": "python3", "name": "Python 3 运行环境", "cat": "dev", "icon": "terminal",
+      "summary": "通用脚本语言与海量生态",
+      "desc": "Python 3 解释器与标准库，适合脚本、自动化、数据分析与学习编程。",
+      "features": ["自带上千标准库模块", "pip 生态丰富", "跨平台且易于学习"]
+    },
+    {
+      "id": "chromium", "attr": "chromium", "name": "Chromium 浏览器", "cat": "net", "icon": "globe",
+      "summary": "开源现代浏览器（桌面默认浏览器）",
+      "desc": "Chrome 的开源内核版本，支持 Wayland、输入法与硬件视频解码，是 omarchy 桌面的默认浏览器。",
+      "features": ["独立 Web App 窗口模式", "支持 VA-API 视频硬解", "同步扩展与密码管理"]
+    },
+    {
+      "id": "curl", "attr": "curl", "name": "curl 网络请求", "cat": "net", "icon": "download",
+      "summary": "命令行 HTTP / FTP 客户端",
+      "desc": "几乎所有系统都自带的网络传输工具，用于调试 API、下载文件与自动化脚本。",
+      "features": ["支持 HTTP/2、HTTP/3 与 FTP 等协议", "上传下载与断点续传", "可与脚本管道无缝组合"]
+    },
+    {
+      "id": "wget", "attr": "wget", "name": "wget 下载器", "cat": "net", "icon": "download",
+      "summary": "经典命令行下载工具",
+      "desc": "稳定的命令行文件下载器，支持递归抓取与断点续传。",
+      "features": ["递归整站下载", "后台下载与断点续传", "代理与认证配置简单"]
+    },
+    {
+      "id": "rclone", "attr": "rclone", "name": "rclone 云存储同步", "cat": "net", "icon": "cloud",
+      "summary": "云盘界的 rsync",
+      "desc": "支持数十种对象存储与网盘协议的同步工具，适合备份、迁移与挂载云盘。",
+      "features": ["支持 S3 / WebDAV / OneDrive 等", "增量同步与加密传输", "可挂载为本地磁盘"]
+    },
+    {
+      "id": "imagemagick", "attr": "imagemagick", "name": "ImageMagick 图像处理", "cat": "graphics", "icon": "image",
+      "summary": "命令行图像魔法（convert / magick）",
+      "desc": "老牌图像处理套件，支持裁剪、缩放、格式转换、滤镜与批量处理。",
+      "features": ["支持数百种图像格式", "批量处理与脚本自动化", "截图、拼图与加水印"]
+    },
+    {
+      "id": "ffmpeg", "attr": "ffmpeg", "name": "FFmpeg 音视频工厂", "cat": "graphics", "icon": "film",
+      "summary": "转码、剪辑、压制与取流的瑞士军刀",
+      "desc": "音视频处理领域的核心工具，几乎所有播放器与转码软件都在使用它。",
+      "features": ["格式转码与无损封装", "支持 VA-API 硬件编解码", "截图、GIF、抽帧与推流"]
+    },
+    {
+      "id": "graphviz", "attr": "graphviz", "name": "Graphviz 关系图", "cat": "graphics", "icon": "chart",
+      "summary": "用代码画流程图 / 关系图",
+      "desc": "通过 DOT 描述语言自动布局生成流程图、架构图与依赖关系图。",
+      "features": ["自动布局，无需手工调整", "支持 PNG / SVG / PDF 输出", "适合文档与架构示意图"]
+    },
+    {
+      "id": "gnuplot", "attr": "gnuplot", "name": "Gnuplot 数据绘图", "cat": "graphics", "icon": "chart",
+      "summary": "科学数据可视化绘图工具",
+      "desc": "经典的科学绘图引擎，可以从数据文件或函数直接生成二维/三维图表。",
+      "features": ["支持曲线、误差棒与 3D 曲面", "脚本化出图，可导出 PDF/PNG", "适合实验与科研数据展示"]
+    },
+    {
+      "id": "wine", "attr": "wineWow64Packages.stable", "name": "Wine 11 (wow64)", "cat": "games", "icon": "gamepad",
+      "summary": "在 Linux 上直接运行 Windows 程序与游戏",
+      "desc": "Wine 11 实验性 wow64 构建，无需 32 位运行库即可兼容 32/64 位 Windows 程序，已实测可运行《洞窟物语》。",
+      "features": ["直接运行 Windows exe 游戏", "自带 WineD3D 图形转换层", "支持创建独立 WINEPREFIX 隔离环境"]
+    },
+    {
+      "id": "supertuxkart", "attr": "supertuxkart", "name": "SuperTuxKart 企鹅赛车", "cat": "games", "icon": "gamepad",
+      "summary": "开源卡丁车竞速游戏",
+      "desc": "可爱的开源 3D 卡丁车竞速游戏，拥有众多赛道、角色与多人模式。",
+      "features": ["3D 卡通渲染画面", "单人战役与本地多人", "支持手柄与键盘操作"]
+    },
+    {
+      "id": "glmark2", "attr": "glmark2", "name": "glmark2 显卡基准", "cat": "games", "icon": "benchmark",
+      "summary": "OpenGL 性能跑分工具",
+      "desc": "轻量的 OpenGL 基准测试程序，用来验证显卡驱动与 GPU 渲染性能。",
+      "features": ["标准 OpenGL ES 2.0/3.x 测试项", "可自定义分辨率与测试场景", "输出综合得分与帧率"]
+    },
+    {
+      "id": "mesa-demos", "attr": "mesa-demos", "name": "Mesa 演示与诊断", "cat": "games", "icon": "benchmark",
+      "summary": "glxinfo / eglinfo 等 OpenGL 探测工具",
+      "desc": "Mesa 的官方演示与诊断程序集合，用于查看 OpenGL/EGL 驱动信息。",
+      "features": ["glxinfo 查看驱动与渲染器", "eglinfo / glxgears 测试", "排查图形驱动问题必备"]
+    },
+    {
+      "id": "pandoc", "attr": "pandoc", "name": "Pandoc 文档转换", "cat": "office", "icon": "doc",
+      "summary": "Markdown / Word / PDF / HTML 互相转换",
+      "desc": "通用文档转换器，支持 Markdown、docx、HTML、LaTeX、EPUB 等数十种格式互转。",
+      "features": ["一键 Markdown 转 Word / PDF", "支持学术模板与引用", "批量自动化转换"]
+    },
+    {
+      "id": "tesseract", "attr": "tesseract", "name": "Tesseract OCR", "cat": "office", "icon": "scan",
+      "summary": "图片文字识别（OCR）引擎",
+      "desc": "开源 OCR 引擎，可将扫描图片、截图中的文字提取为可编辑文本。",
+      "features": ["支持 100+ 种语言识别", "可配合中文语言包使用", "命令行批量识别"]
+    },
+    {
+      "id": "qalculate-gtk", "attr": "qalculate-gtk", "name": "Qalculate! 计算器", "cat": "office", "icon": "calc",
+      "summary": "功能强大的桌面科学计算器",
+      "desc": "支持单位换算、符号计算、函数绘图与高精度计算的全能计算器。",
+      "features": ["单位/货币换算与物理常数", "符号运算与方程求解", "历史记录与自定义函数"]
+    },
+    {
+      "id": "poppler-utils", "attr": "poppler-utils", "name": "Poppler PDF 工具", "cat": "office", "icon": "pdf",
+      "summary": "PDF 文本提取 / 拆分 / 合并",
+      "desc": "基于 Poppler 的 PDF 命令行工具包，包含 pdftotext、pdfinfo、pdfunite 等。",
+      "features": ["pdftotext 提取文本", "pdfunite / pdfseparate 合并拆分", "pdfinfo 查看元数据"]
+    },
+    {
+      "id": "intel-gpu-tools", "attr": "intel-gpu-tools", "name": "Intel GPU 监控 (intel_gpu_top)", "cat": "system", "icon": "gauge",
+      "summary": "实时查看 Intel 核显占用与功耗",
+      "desc": "Intel 显卡工具套件，intel_gpu_top 可显示 iGPU 频率、功耗与各引擎负载。",
+      "features": ["GPU 使用率与频率实时监控", "IMC 带宽、RC6 电源状态", "配合 CAP_PERFMON 普通用户可用"]
+    },
+    {
+      "id": "libva-utils", "attr": "libva-utils", "name": "VA-API 工具 (vainfo)", "cat": "system", "icon": "chip",
+      "summary": "检查视频硬件加速能力",
+      "desc": "VA-API 官方诊断工具，vainfo 可列出当前显卡支持的硬件解码/编码格式。",
+      "features": ["vainfo 查看 VAAPI 配置", "确认 H.264/HEVC 硬解能力", "排查视频加速问题"]
+    },
+    {
+      "id": "pciutils", "attr": "pciutils", "name": "PCI 设备查看 (lspci)", "cat": "system", "icon": "chip",
+      "summary": "查看显卡、网卡等 PCI 设备",
+      "desc": "硬件信息工具套件，lspci 能列出机器上所有 PCI 设备及驱动绑定情况。",
+      "features": ["lspci -nnk 查看型号与驱动", "setpci 底层寄存器调试", "排查硬件兼容问题"]
+    },
+    {
+      "id": "usbutils", "attr": "usbutils", "name": "USB 设备查看 (lsusb)", "cat": "system", "icon": "usb",
+      "summary": "列出 USB 设备与拓扑",
+      "desc": "USB 设备查看工具，lsusb 可显示外设厂商与设备信息。",
+      "features": ["lsusb -t 查看总线拓扑", "查看设备描述符与速率", "排查键鼠/U盘识别问题"]
+    },
+    {
+      "id": "lm_sensors", "attr": "lm_sensors", "name": "硬件温度监控 (sensors)", "cat": "system", "icon": "temp",
+      "summary": "读取 CPU / 主板温度与风扇转速",
+      "desc": "传感器读取套件，sensors 命令可输出温度、电压与风扇转速等信息。",
+      "features": ["CPU 核心温度与风扇转速", "支持自动探测传感器芯片", "可与监控脚本集成"]
+    },
+    {
+      "id": "tree", "attr": "tree", "name": "tree 目录树", "cat": "system", "icon": "tree",
+      "summary": "以树状图显示目录结构",
+      "desc": "把文件夹层级以树形结构打印出来，直观清晰。",
+      "features": ["彩色输出与图标", "支持深度限制与过滤", "适合文档截图与目录检查"]
+    },
+    {
+      "id": "htop", "attr": "htop", "name": "htop 进程监控", "cat": "system", "icon": "gauge",
+      "summary": "交互式系统资源查看器",
+      "desc": "比 top 更友好的终端资源监视器，彩色显示 CPU、内存与进程列表。",
+      "features": ["树状进程与资源排序", "支持鼠标点击与快捷键", "可搜索、终止进程"]
+    },
+    {
+      "id": "cowsay", "attr": "cowsay", "name": "cowsay 奶牛说话", "cat": "fun", "icon": "cow",
+      "summary": "用字符画奶牛说出你想说的话",
+      "desc": "经典命令行玩具：让一只 ASCII 奶牛把任意文本说出来。",
+      "features": ["自定义奶牛表情", "支持 cowfile 扩展", "终端启动脚本好帮手"]
+    },
+    {
+      "id": "sl", "attr": "sl", "name": "sl 蒸汽机车", "cat": "fun", "icon": "train",
+      "summary": "敲错 ls 时开过一辆火车",
+      "desc": "著名的彩蛋程序：输入 sl 时会有一列 ASCII 蒸汽机车驶过屏幕。",
+      "features": ["车站模式与动画", "可加长车厢", "-l / -a 等参数"]
+    },
+    {
+      "id": "figlet", "attr": "figlet", "name": "figlet 字符横幅", "cat": "fun", "icon": "text",
+      "summary": "把文字变成大号 ASCII 艺术字",
+      "desc": "用等宽字符拼出大号文字横幅，适合终端欢迎语与脚本标题。",
+      "features": ["内置多种字体", "-f 指定字体样式", "可输出到文件"]
+    },
+    {
+      "id": "cmatrix", "attr": "cmatrix", "name": "cmatrix 代码雨", "cat": "fun", "icon": "matrix",
+      "summary": "黑客帝国同款绿色字符雨",
+      "desc": "在你的终端里下起《黑客帝国》风格的绿色代码雨。",
+      "features": ["彩色与滚动速度可调", "支持多种字符集", "经典终端屏保"]
+    },
+    {
+      "id": "lolcat", "attr": "lolcat", "name": "lolcat 彩虹输出", "cat": "fun", "icon": "rainbow",
+      "summary": "让命令输出变成彩虹色",
+      "desc": "把输入文本染成彩虹渐变色输出，配合其它命令使用效果拔群。",
+      "features": ["管道配合任意命令", "可调色相与速度", "支持 24 位真彩色终端"]
+    },
+    {
+      "id": "fastfetch", "attr": "fastfetch", "name": "fastfetch 系统信息", "cat": "fun", "icon": "rocket",
+      "summary": "漂亮的系统信息展示（neofetch 继任者）",
+      "desc": "快速美观的系统信息汇总工具，带发行版 ASCII Logo 与硬件信息。",
+      "features": ["支持自定义 logo 与模块", "显示 CPU/GPU/内存等信息", "配置文件共享与预设"]
+    }
+  ],
+  "groups": [
+    {
+      "id": "media-pack", "name": "影音娱乐套装", "icon": "film", "cat": "media",
+      "summary": "装齐播放器与视频下载工具，什么都能放",
+      "desc": "VLC + SMPlayer + mpv + yt-dlp，一次配齐本地播放、在线下载与硬解能力。",
+      "items": ["vlc", "smplayer", "mpv", "yt-dlp"]
+    },
+    {
+      "id": "dev-pack", "name": "开发起步套装", "icon": "code", "cat": "dev",
+      "summary": "编辑器、终端复用与搜索，开发环境一步到位",
+      "desc": "Git + Neovim + tmux + ripgrep + fd + Python 3，覆盖日常编码与终端工作流。",
+      "items": ["git", "neovim", "tmux", "ripgrep", "fd", "python3"]
+    },
+    {
+      "id": "net-pack", "name": "网络工具箱", "icon": "globe", "cat": "net",
+      "summary": "浏览器、下载与云盘同步",
+      "desc": "Chromium + curl + wget + rclone，冲浪、调试接口和同步备份都够用。",
+      "items": ["chromium", "curl", "wget", "rclone"]
+    },
+    {
+      "id": "graphics-pack", "name": "图形与媒体处理套装", "icon": "image", "cat": "graphics",
+      "summary": "看图、改图、转码、画图全链路",
+      "desc": "ImageMagick + FFmpeg + Graphviz + Gnuplot，从图片批处理到视频压制、流程图与数据图。",
+      "items": ["imagemagick", "ffmpeg", "graphviz", "gnuplot"]
+    },
+    {
+      "id": "games-pack", "name": "游戏玩家套装", "icon": "gamepad", "cat": "games",
+      "summary": "Wine + 开源赛车 + 显卡跑分",
+      "desc": "Wine 11 (wow64) + SuperTuxKart + glmark2，既能跑 Windows 小游戏也能给 GPU 跑分。",
+      "items": ["wine", "supertuxkart", "glmark2"]
+    },
+    {
+      "id": "office-pack", "name": "办公效率套装", "icon": "doc", "cat": "office",
+      "summary": "文档转换、OCR 与科学计算",
+      "desc": "Pandoc + Tesseract + Qalculate! + Poppler PDF 工具，处理文档不再求人。",
+      "items": ["pandoc", "tesseract", "qalculate-gtk", "poppler-utils"]
+    },
+    {
+      "id": "system-pack", "name": "系统监控套装", "icon": "wrench", "cat": "system",
+      "summary": "看 GPU、看硬件、看资源占用",
+      "desc": "intel_gpu_top + vainfo + lspci + lsusb + sensors + htop + tree，一台机器的体检工具箱。",
+      "items": ["intel-gpu-tools", "libva-utils", "pciutils", "usbutils", "lm_sensors", "htop", "tree"]
+    },
+    {
+      "id": "fun-pack", "name": "命令行玩具套装", "icon": "sparkle", "cat": "fun",
+      "summary": "无害又快乐的六个终端小玩具",
+      "desc": "cowsay + sl + figlet + cmatrix + lolcat + fastfetch，给终端加点乐子。",
+      "items": ["cowsay", "sl", "figlet", "cmatrix", "lolcat", "fastfetch"]
+    }
+  ]
+}

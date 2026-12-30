@@ -110,6 +110,13 @@ ported verbatim (pipewire.service `Requires=` them) and upstream's bluetooth
 wireplumber tweak installed into `~/.config/wireplumber`. Volume UI is the
 shell's audio panel (wpctl). `vim` ships in the package list.
 
+## Nix App Store
+
+A graphical Nix package store ships as a subproject under [`nix-app-store/`](nix-app-store/):
+Chinese UI with illustrated cards, 8 categories, 8 software bundles (39 curated packages),
+search, install/uninstall with live job progress, all backed by the local nixpkgs snapshot
+(`nix profile`, user-level, no root). Open **Nix 应用商店** from the omarchy app grid.
+
 ## Reverting to a bare machine
 
 `revert_to_ctyunos.sh` is the exact inverse of `deploy.sh`: it removes the

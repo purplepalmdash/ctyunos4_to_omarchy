@@ -59,6 +59,10 @@ chk "vaapi profile.d installed"     test -f /etc/profile.d/nixarchy-vaapi.sh
 chk "session exports LIBVA vars"    grep -q LIBVA_DRIVERS_PATH /usr/local/bin/nixarchy-session.sh
 chk "vainfo present (x86_64)"       bash -c "test \"\$(uname -m)\" != x86_64 || test -x \"$HOME_U/.nix-profile/bin/vainfo\""
 chk "sudo secure_path has nix bin"  grep -q "$HOME_U/.nix-profile/bin" /etc/sudoers.d/90-nix-profile-path
+chk "nix app store installed"       test -f /opt/omarchy/nix-app-store/server.py
+chk "nix app store launcher"        test -x /opt/omarchy/bin/nix-app-store
+chk "nix app store desktop entry"   test -f "$HOME_U/.local/share/applications/nix-app-store.desktop"
+chk "nix app store icon"            test -f "$HOME_U/.local/share/icons/hicolor/48x48/apps/nix-app-store.png"
 chk "app icons in user hicolor"     test -f "$HOME_U/.local/share/icons/hicolor/48x48/apps/omarchy-browser.png"
 chk "google icon normalized"        test -f "$HOME_U/.local/share/icons/hicolor/48x48/apps/google-contacts.png"
 chk "vim installed"                test -x "$HOME_U/.nix-profile/bin/vim"
