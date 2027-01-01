@@ -40,6 +40,14 @@ S20="$STATE_DIR/s20-done"
 SRC_SIG="$REF"
 if [[ "$REF" == path:* ]]; then
   SRC_SIG="path:$(cat /opt/nixpkgs-src/.source-revision 2>/dev/null || echo unknown)"
+  # The revision alone does NOT capture the tarball content: recompressing the
+  # same rev (or a repackaged asset) changes the bytes but not the rev, which
+  # would leave a stale /opt/nixpkgs-src in place. Include the bundled asset's
+  # sha so any content change invalidates the unpacked source.
+  NIXPKGS_ASSET="$REPO_ROOT/assets/nixpkgs/nixpkgs-unstable-nixexprs.tar.xz"
+  if [ -f "$NIXPKGS_ASSET" ]; then
+    SRC_SIG="$SRC_SIG+asset:$(sha256sum "$NIXPKGS_ASSET" | cut -c1-12)"
+  fi
 fi
 # The package list is part of the signature too: adding an attr (e.g. jq for
 # omarchy-theme-set) must invalidate the per-attr cache, otherwise the new

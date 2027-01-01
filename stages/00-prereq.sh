@@ -10,6 +10,15 @@ case "$ARCH_OS" in
   *) die "this deployment targets x86_64 or aarch64 (got $ARCH_OS)" ;;
 esac
 
+# OS family: CTyunOS 4 and OpenEuler 24.03 are both OpenEuler-lineage rpm/dnf
+# distros; the deploy is OS-agnostic (it only installs Nix), so accept either and
+# record which one we are for troubleshooting.
+OS_ID="$(grep -E '^ID=' /etc/os-release 2>/dev/null | head -1 | cut -d= -f2 | tr -d '"' || echo unknown)"
+case "$OS_ID" in
+  ctyunos|openEuler) log "os family: $OS_ID (OpenEuler lineage) OK" ;;
+  *) warn "os family: $OS_ID (not ctyunos/openEuler; deploy is OS-agnostic but untested here)" ;;
+esac
+
 if [ -r /etc/os-release ]; then
   # shellcheck disable=SC1091
   . /etc/os-release

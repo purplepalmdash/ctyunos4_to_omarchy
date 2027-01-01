@@ -53,6 +53,24 @@ else
     [ -z "$local_tb" ] || warn "no bundled Nix tarball for $(uname -m); found $(basename "$local_tb") (wrong arch?) - installer will likely fail and fall back to the network"
   fi
   [ -n "$local_tb" ] || warn "no bundled Nix tarball under assets/nix/ - installing Nix over the network"
+
+  # SELinux: the Nix installer refuses to run when SELinux is enabled
+  # ("Nix does not work with selinux enabled yet!", NixOS/nix#2374). OpenEuler
+  # ships SELinux Enforcing; CTyunOS ships it Disabled. Disable it for the
+  # install on enforcing hosts (setenforce 0 now + persist in the config) so the
+  # installer can proceed. This is required, not optional, on such hosts.
+  if command -v getenforce >/dev/null 2>&1; then
+    se="$(getenforce 2>/dev/null || echo Disabled)"
+    if [ "$se" != "Disabled" ] && [ "$se" != "" ]; then
+      warn "SELinux $se: Nix installer requires SELinux disabled (NixOS/nix#2374); disabling for install"
+      setenforce 0 2>/dev/null || true
+      for cfg in /etc/selinux/config /etc/selinux/$([ -d /etc/selinux ] && ls /etc/selinux | grep -m1 -E '^targeted$|^minimum$' || echo targeted)/config; do
+        [ -f "$cfg" ] && sed -i 's/^SELINUX=enforcing/SELINUX=disabled/' "$cfg" 2>/dev/null || true
+      done
+      log "SELinux disabled for Nix install (re-enable manually after if desired)"
+    fi
+  fi
+
   if [ "$ok" -eq 0 ] && [ -z "${NIX_TARBALL_PREFIX:-}" ] && [ -n "$local_tb" ]; then
     log "bundled Nix tarball found: $local_tb (self-contained install, no network)"
     tmpd=$(mktemp -d)

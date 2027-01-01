@@ -92,3 +92,20 @@ audit_assets() {
   fi
   return 0
 }
+
+# SELinux-aware relabel: when SELinux is present and active (Enforcing/Permissive),
+# run restorecon on the deployment-written paths so they carry a valid context
+# (setuid wrapper, /usr/bin symlinks, polkit/sudoers rules, PAM service, tree).
+# No-op when SELinux is unavailable (CTyunOS default) or restorecon is missing.
+selinux_relabel() {
+  command -v getenforce >/dev/null 2>&1 || return 0
+  local mode; mode="$(getenforce 2>/dev/null || echo Disabled)"
+  case "$mode" in Disabled|"") log "SELinux: disabled (no relabel needed)"; return 0 ;; esac
+  command -v restorecon >/dev/null 2>&1 || { warn "SELinux $mode but no restorecon; skipping relabel"; return 0; }
+  log "SELinux $mode: restorecon on deployment paths"
+  local p
+  for p in "$@"; do
+    [ -e "$p" ] || continue
+    restorecon -R "$p" >/dev/null 2>&1 || warn "restorecon failed on $p"
+  done
+}

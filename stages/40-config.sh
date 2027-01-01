@@ -116,8 +116,8 @@ log "PAM lock service written (linux-pam: $LINUX_PAM)"
 # one is already configured on this machine).
 if command -v visudo >/dev/null 2>&1; then
   _sp="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-  _cur="$(grep -rhoE 'secure_path="[^"]+"' /etc/sudoers /etc/sudoers.d 2>/dev/null | head -1 | sed -E 's/^secure_path="(.*)"$/\1/')"
-  [ -n "$_cur" ] && _sp="$_cur"
+  _cur="$(grep -rhoE 'secure_path="[^"]+"' /etc/sudoers /etc/sudoers.d 2>/dev/null | head -1 | sed -E 's/^secure_path="(.*)"$/\1/' || true)"
+  if [ -n "$_cur" ]; then _sp="$_cur"; fi
   case ":$_sp:" in *":$HOME_U/.nix-profile/bin:"*) ;; *) _sp="$_sp:$HOME_U/.nix-profile/bin" ;; esac
   if ! grep -q "$HOME_U/.nix-profile/bin" /etc/sudoers.d/90-nix-profile-path 2>/dev/null; then
     printf 'Defaults secure_path="%s"\n' "$_sp" > /etc/sudoers.d/90-nix-profile-path
@@ -463,4 +463,13 @@ systemctl enable nixarchy-desktop.service nixarchy-runtime.service nixarchy-pam-
 # enable alone leaves it missing until the next boot, which failed stage 60.
 systemctl enable --now nixarchy-runtime.service >/dev/null 2>&1 || true
 log "units enabled (desktop will start on boot)"
+
+# SELinux: relabel everything this stage wrote so an enforcing host (OpenEuler)
+# accepts the setuid wrapper, /usr/bin symlinks, polkit/sudoers rules and PAM
+# service. No-op on hosts without SELinux (CTyunOS default).
+selinux_relabel /run/wrappers \
+  /usr/bin/omarchy-theme-set-browser-policy /usr/bin/omarchy-theme-set-splash-colors \
+  /etc/polkit-1/rules.d /etc/sudoers.d/90-nix-profile-path \
+  /etc/pam.d/omarchy-lock-password /opt/omarchy
+
 log "stage 40 OK"
