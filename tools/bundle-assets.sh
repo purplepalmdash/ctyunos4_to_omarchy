@@ -16,14 +16,16 @@
 #
 # Usage:
 #   ./tools/bundle-assets.sh                     # full download + assemble
-#   ./tools/bundle-assets.sh --backgrounds <file-or-url>   # override wallpapers
+#   ./tools/bundle-assets.sh --backgrounds <file|url>   # override wallpapers
+#                                                    (file=final bundle, url=repo archive)
 #   ./tools/bundle-assets.sh --skip-download    # reuse existing files, only rebuild sums
 #   ./tools/bundle-assets.sh --dry-run          # mock/small self-test, no real downloads
 #   ./tools/bundle-assets.sh --zip              # also pack ctyunos-omarchy-online-<date>.zip
 #   ./tools/bundle-assets.sh --out /tmp/assy    # write assets/ elsewhere
 #
 # Env overrides: NIX_VERSION OMARCHY_VERSION NIXPKGS_REVISION NIXPKGS_URL
-#                OMARCHY_URL BACKGROUNDS_URL BACKGROUNDS_FILE
+#                OMARCHY_URL BACKGROUNDS_REPO BACKGROUNDS_TAG BACKGROUNDS_URL
+#                BACKGROUNDS_FILE
 set -euo pipefail
 cd "$(dirname "$0")/.."
 REPO_ROOT="$(pwd)"
@@ -38,9 +40,12 @@ NIXPKGS_REVISION="${NIXPKGS_REVISION:-1e69be93f90631933f1b6cb823bc985c152d2575}"
 # a different source (e.g. TUNA current: .../nix-channels/nixos-unstable/nixexprs.tar.xz).
 NIXPKGS_URL="${NIXPKGS_URL:-https://github.com/NixOS/nixpkgs/archive/${NIXPKGS_REVISION}.tar.gz}"
 OMARCHY_URL="${OMARCHY_URL:-https://github.com/omacom/omarchy/archive/refs/tags/v${OMARCHY_VERSION}.tar.gz}"
-# The wallpaper bundle (24 theme sets, ~84 MB) is NOT pinned in this repo; pass it
-# explicitly. It is the one asset whose upstream source is not versioned here.
-BACKGROUNDS_URL="${BACKGROUNDS_URL:-}"
+# Wallpapers ship from the public omacom/omarchy-themes-backgrounds repo (the
+# stills the nix package omarchy-themes-backgrounds installs). Default to the
+# tag matching the 20261228 release; override with --backgrounds or env.
+BACKGROUNDS_REPO="${BACKGROUNDS_REPO:-omacom/omarchy-themes-backgrounds}"
+BACKGROUNDS_TAG="${BACKGROUNDS_TAG:-v2026.12.28}"
+BACKGROUNDS_URL="${BACKGROUNDS_URL:-https://github.com/${BACKGROUNDS_REPO}/archive/refs/tags/${BACKGROUNDS_TAG}.tar.gz}"
 BACKGROUNDS_FILE="${BACKGROUNDS_FILE:-}"
 
 OUT_DIR="${OUT_DIR:-$REPO_ROOT/assets}"
@@ -66,7 +71,7 @@ log()  { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*"; }
 warn() { printf '[%s] WARN: %s\n'  "$(date +%H:%M:%S)" "$*" >&2; }
 die()  { printf '[%s] FATAL: %s\n' "$(date +%H:%M:%S)" "$*" >&2; exit 1; }
 
-# Pick the wallpaper source: explicit file > explicit URL > env URL > error.
+# Pick the wallpaper source: explicit file > explicit URL > repo tag auto > error.
 # Only required when the bundle is absent (a re-run with --skip-download reuses it).
 if [ -n "$BACKGROUND_SRC" ]; then
   if [ -f "$BACKGROUND_SRC" ]; then BACKGROUNDS_FILE="$BACKGROUND_SRC"; else BACKGROUNDS_URL="$BACKGROUND_SRC"; fi
@@ -145,19 +150,34 @@ else
   log "skip-download: reusing any existing files"
 fi
 
-# Wallpapers: local file wins; otherwise download the URL. Skip when the bundle
-# already exists and no explicit source was given (re-run convenience).
+# Wallpapers: local file wins; otherwise fetch the omarchy-themes-backgrounds
+# repo and repackage its theme dirs under a top-level backgrounds/ folder, so the
+# bundle extracts into ~/.config/omarchy/backgrounds/<theme> as stage 40 expects.
+# Skip when the bundle already exists and no explicit source was given.
 if [ -s "$BG_TB" ] && [ -z "$BACKGROUND_SRC" ] && [ -z "$BACKGROUNDS_URL" ] && [ -z "$BACKGROUNDS_FILE" ]; then
   log "backgrounds: already present, skipping"
 elif [ -n "$BACKGROUNDS_FILE" ]; then
   if [ ! -f "$BACKGROUNDS_FILE" ]; then die "backgrounds file not found: $BACKGROUNDS_FILE"; fi
   log "backgrounds: copying $BACKGROUNDS_FILE -> $BG_TB"
   cp -f "$BACKGROUNDS_FILE" "$BG_TB"
-elif [ -n "$BACKGROUNDS_URL" ]; then
-  log "backgrounds: downloading $BACKGROUNDS_URL"
-  download "$BACKGROUNDS_URL" "$BG_TB"
 else
-  die "no backgrounds source resolved"
+  log "backgrounds: fetching $BACKGROUNDS_URL"
+  bgdir="$(mktemp -d)"
+  if ! download "$BACKGROUNDS_URL" "$bgdir/bg.tar.gz"; then rm -rf "$bgdir"; die "backgrounds fetch failed"; fi
+  if ! tar xzf "$bgdir/bg.tar.gz" -C "$bgdir" 2>/dev/null; then rm -rf "$bgdir"; die "backgrounds archive not a gzip tarball"; fi
+  # the archive extracts to <repo>-<tag>/<theme>/...; repackage theme dirs under
+  # a top-level backgrounds/ folder so stage 40's `tar xzf ... -C ~/.config/omarchy`
+  # lands them at ~/.config/omarchy/backgrounds/<theme>.
+  srcdir="$(find "$bgdir" -maxdepth 1 -mindepth 1 -type d | head -1)"
+  [ -n "$srcdir" ] || { rm -rf "$bgdir"; die "no theme dir found in backgrounds archive"; }
+  wrap="$bgdir/backgrounds"; mkdir -p "$wrap"
+  shopt -s nullglob; for d in "$srcdir"/*/; do mv "$d" "$wrap/"; done; shopt -u nullglob
+  # tar from bgdir so the bundle's top level is backgrounds/<theme> (stage 40
+  # extracts into ~/.config/omarchy, landing at ~/.config/omarchy/backgrounds/<theme>).
+  ( cd "$bgdir" && tar czf "$BG_TB" backgrounds ) || { rm -rf "$bgdir"; die "backgrounds repackage failed"; }
+  n_themes=$(ls "$wrap" 2>/dev/null | wc -l)
+  rm -rf "$bgdir"
+  log "backgrounds: packaged $n_themes theme dirs under backgrounds/"
 fi
 
 # Every asset must be present before we trust the bundle.
@@ -165,12 +185,14 @@ for f in "$NIX_TB_X86" "$NIX_TB_ARM" "$NIXPKGS_TB" "$NIXPKGS_REV" "$OMARCHY_TB" 
   [ -s "$f" ] || die "missing/empty asset: $f"
 done
 
-# Write SHA256SUMS.txt (relative paths so `sha256sum -c assets/SHA256SUMS.txt`
-# works from the repo root, matching docs/OFFLINE-ASSETS.md §0).
+# Write SHA256SUMS.txt with paths relative to the repo root (assets/...), so
+# `sha256sum -c assets/SHA256SUMS.txt` works from the repo root and matches the
+# release zip layout (the bundle is meant to live at <repo>/assets/).
 log "writing $SUMS"
+relpath() { printf 'assets/%s' "${1#"$OUT_DIR"/}"; }
 {
   for f in "$NIX_TB_X86" "$NIX_TB_ARM" "$NIXPKGS_TB" "$OMARCHY_TB" "$BG_TB"; do
-    sha256sum "$f"
+    ( cd "$REPO_ROOT" && sha256sum "$(relpath "$f")" )
   done
 } > "$SUMS"
 
