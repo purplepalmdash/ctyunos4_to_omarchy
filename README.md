@@ -1,12 +1,14 @@
-# ctyunos-omarchy-online
+# openeuler-omarchy-online
 
 English | [简体中文](README.zh-CN.md)
 
 One-click **online** deployment of the [omarchy](https://github.com/omacom/omarchy)
 Hyprland desktop (as shipped by [nixarchy](https://github.com/olafkfreund/nixarchy))
-on a bare **CTyunOS 4** machine (x86_64, and aarch64 — verified on a
-Raspberry Pi 4B, see [`docs/ARM64-RPI4.md`](docs/ARM64-RPI4.md)), with
-**Simplified Chinese** input method (fcitx5 + Pinyin) out of the box.
+on a bare **openEuler 24.03 (LTS-SP4)** machine (x86_64 — verified on a real VM,
+`RESULT: PASS=57 FAIL=0`), with **Simplified Chinese** input method (fcitx5 +
+Pinyin) out of the box. It also runs unchanged on **CTyunOS 4**, openEuler's
+OpenEuler-lineage sibling (same rpm/dnf systemd userland), and on aarch64
+(verified on a Raspberry Pi 4B, see [`docs/ARM64-RPI4.md`](docs/ARM64-RPI4.md)).
 
 > **⚠️ `git clone` is NOT enough for an offline deploy.** The `assets/`
 > directory (~199 MB of offline media: Nix installer tarballs, nixpkgs source
@@ -72,6 +74,27 @@ Options (environment variables):
 | `NIX_INSTALL_URL` | official Nix installer | alternate installer |
 
 Stages can be run individually: `sudo ./deploy.sh --only 20`, `--skip 50`.
+
+## OpenEuler landing
+
+This branch targets **openEuler 24.03 (LTS-SP4)** as the primary audience
+(CTyunOS 4 is its OpenEuler-lineage sibling and works unchanged). Verified on a
+real openEuler 24.03 SP4 VM: `sudo bash install.sh` → **`RESULT: PASS=57 FAIL=0`**.
+
+openEuler differs from CTyunOS 4 in exactly one substantive way — **SELinux is
+Enforcing** (CTyunOS ships it Disabled). The deployment handles it:
+
+- **stage 10** disables SELinux before the Nix install (the Nix installer refuses
+  to run under SELinux, NixOS/nix#2374) — `setenforce 0` + `/etc/selinux/config`;
+- **stage 40** runs `restorecon -R` on every path it writes (setuid wrapper,
+  `/usr/bin` links, polkit/sudoers rules, PAM service, omarchy tree);
+- plus two robustness fixes exercised on openEuler: the `secure_path` grep no
+  longer aborts under `set -e` when the sudoers format differs, and the stage-20
+  re-entrancy signature now tracks the nixpkgs asset hash (a repackaged tarball
+  re-unpacks).
+
+Full record: [`docs/OPENEULER.md`](docs/OPENEULER.md) · comparison:
+[`docs/OPENEULER-comparison.md`](docs/OPENEULER-comparison.md).
 
 ## Stages
 

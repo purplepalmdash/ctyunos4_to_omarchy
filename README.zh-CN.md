@@ -1,11 +1,12 @@
-# ctyunos-omarchy-online
+# openeuler-omarchy-online
 
 [English](README.md) | 简体中文
 
-一条命令，在裸的 **CTyunOS 4** 机器上**在线**部署 [omarchy](https://github.com/omacom/omarchy)
-Hyprland 桌面（[nixarchy](https://github.com/olafkfreund/nixarchy) 发行版）——支持 x86_64，
-也支持 aarch64（已在 Raspberry Pi 4B 真机验证，见 [`docs/ARM64-RPI4.md`](docs/ARM64-RPI4.md)），
-开箱自带**简体中文**输入法（fcitx5 + 拼音）。
+一条命令，在裸的 **openEuler 24.03（LTS-SP4）** 机器上**在线**部署 [omarchy](https://github.com/omacom/omarchy)
+Hyprland 桌面（[nixarchy](https://github.com/olafkfreund/nixarchy) 发行版）——x86_64 真机实测
+`RESULT: PASS=57 FAIL=0`，开箱自带**简体中文**输入法（fcitx5 + 拼音）。同一套脚本也原样跑通
+**CTyunOS 4**（openEuler 的同源系兄弟，同样 rpm/dnf + systemd 用户态），并支持 aarch64
+（已在 Raspberry Pi 4B 真机验证，见 [`docs/ARM64-RPI4.md`](docs/ARM64-RPI4.md)）。
 
 > **⚠️ 只 `git clone` 是无法离线部署的。** `assets/` 目录（约 199M 离线素材：Nix 安装包、
 > nixpkgs 源码树、omarchy 树、壁纸）**按设计故意不进 git**（见 [`.gitignore`](.gitignore)）。
@@ -58,6 +59,21 @@ sudo bash install.sh      # 无人值守 + 静默、一次跑完；完整日志 
 | `NIX_INSTALL_URL` | 官方 Nix 安装脚本 | 备选安装器 |
 
 阶段可单独运行：`sudo ./deploy.sh --only 20`、`--skip 50`。
+
+## openEuler 落地
+
+本分支主推 **openEuler 24.03（LTS-SP4）**（CTyunOS 4 是其同源系兄弟，同样原样跑通）。
+真机实测：`sudo bash install.sh` → **`RESULT: PASS=57 FAIL=0`**。
+
+openEuler 与 CTyunOS 4 唯一实质差异是 **SELinux 为 Enforcing**（CTyunOS 为 Disabled），部署已处理：
+
+- **stage 10**：装 Nix 前关闭 SELinux（Nix 安装器在 SELinux 下拒绝运行，NixOS/nix#2374）——
+  `setenforce 0` + 改 `/etc/selinux/config`；
+- **stage 40**：对写入路径 `restorecon -R`（setuid wrapper、`/usr/bin` 链接、polkit/sudoers、PAM、omarchy 树）；
+- 另两处 openEuler 实测触发的加固：`secure_path` grep 不再因 sudoers 格式不同而 `set -e` 退出；
+  stage 20 重入签名纳入 nixpkgs 资产 sha（重压资产后重新解包）。
+
+完整记录：[`docs/OPENEULER.md`](docs/OPENEULER.md) · 对比：[`docs/OPENEULER-comparison.md`](docs/OPENEULER-comparison.md)。
 
 ## 阶段
 
