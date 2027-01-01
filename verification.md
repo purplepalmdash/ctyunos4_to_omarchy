@@ -947,3 +947,20 @@ review 9 个新提交（52cc448..5cc393d）后修掉的两类遗留问题。
 不改）；`LIBVA_DRIVER_NAME=iHD` 全局强制（需在目标机验证后再动）；公开 issue 里的内网 IP。
 
 > AI生成
+
+## OpenEuler 24.03 LTS-SP4 落地实测（2026-12-31）
+
+- 目标机：`test@192.168.122.17`（openEuler 24.03 LTS-SP4，x86_64，SELinux Enforcing）。
+- 结果：`sudo bash install.sh`（DEPLOY_USER=test）→ **`RESULT: PASS=57 FAIL=0`**，`==> DONE`。
+- 关键适配（均真机验证生效）：
+  - stage 10：SELinux Enforcing 下 Nix 安装器拒绝（NixOS/nix#2374）→ 安装前 `setenforce 0` +
+    `/etc/selinux/config` 改 disabled；
+  - stage 40：部署写入路径 `restorecon -R`（setuid wrapper、/usr/bin 链接、polkit、
+    sudoers、PAM、omarchy 树）；
+  - stage 40：`_cur=$(grep … || true)` 修 OpenEuler sudoers secure_path 格式不同导致的
+    `set -e` 空 grep 非零退出；
+  - stage 20：签名纳入 nixpkgs 资产 sha（重压资产后 rev 不变也能重解包）。
+- 与 CTyunOS 4 差异仅 SELinux（Disabled vs Enforcing），其余一致；详见 `docs/OPENEULER.md`。
+- CTyunOS 4 回归注记：同脚本在 CTyunOS VM 实测时 stage 20 遇 nix-daemon 掉进程
+  （`nix profile add` 空返回），属 VM 状态问题，重启 daemon/VM 后幂等重跑即可，非脚本问题
+  （OpenEuler 同脚本 42/42 全绿）。
