@@ -8,6 +8,15 @@ on a bare **CTyunOS 4** machine (x86_64, and aarch64 — verified on a
 Raspberry Pi 4B, see [`docs/ARM64-RPI4.md`](docs/ARM64-RPI4.md)), with
 **Simplified Chinese** input method (fcitx5 + Pinyin) out of the box.
 
+> **⚠️ `git clone` is NOT enough for an offline deploy.** The `assets/`
+> directory (~199 MB of offline media: Nix installer tarballs, nixpkgs source
+> tree, omarchy tree, wallpapers) is **intentionally excluded from git** (see
+> [`.gitignore`](.gitignore)). A bare `git clone` will deploy, but it silently
+> falls back to the network for every missing asset. To deploy **zero-overseas**,
+> either unpack the maintainer's release zip (`assets/` inside it), or rebuild
+> the bundle yourself with [`tools/bundle-assets.sh`](tools/bundle-assets.sh)
+> (then run the deploy). Details: [`docs/OFFLINE-ASSETS.md`](docs/OFFLINE-ASSETS.md).
+
 The desktop tree (omarchy v4.6.0, arch-independent), the Nix installer, the
 nixpkgs package definitions and the wallpapers are **bundled under `assets/`**
 (see [`assets/README.md`](assets/README.md)), so a deployment reads only local
@@ -82,7 +91,8 @@ Stages can be run individually: `sudo ./deploy.sh --only 20`, `--skip 50`.
 > tarballs, nixpkgs source tree, omarchy tree, wallpapers) is **not** kept in
 > this git repo; obtain it from the maintainer's release zip
 > (`ctyunos-omarchy-online-20261228.zip`, dual-arch) and place it under
-> `assets/` with the structure described in this section.
+> `assets/` with the structure described in this section — **or rebuild it
+> yourself** with [`tools/bundle-assets.sh`](tools/bundle-assets.sh).
 
 Everything the install needs from overseas sources is vendored locally under
 `assets/` (~199 MB total in the 20261228 zip), making deployment fully offline

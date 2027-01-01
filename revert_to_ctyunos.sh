@@ -181,5 +181,16 @@ else
 fi
 systemctl enable getty@tty1 >/dev/null 2>&1 || true
 
-log "NOTE: persistent journal (/var/log/journal) and group definitions kept on purpose"
+# --- 13. harmless residue (kept on purpose; safe to ignore) ------------------
+# What is deliberately left behind after a full revert, and why it is harmless:
+#   * group DEFINITIONS (input/render/video/shadow): only the deploy user's
+#     membership is removed (step 9); the groups themselves stay so a later
+#     deploy can reuse them. They are empty of members and inert.
+#   * /etc/shadow ownership+mode: left as-is (step 4 removes only the omarchy
+#     PAM service) to avoid guessing at native PAM and breaking the box's own
+#     login; the deploy user's password is never touched.
+#   * persistent journal (/var/log/journal): plain system logging, harmless.
+#   * /var/lib/nixarchy-deploy: already wiped in step 8 (state files only).
+log "NOTE: harmless residue kept on purpose - group definitions (empty),"
+log "      /etc/shadow mode/owner, persistent journal; see header comment"
 log "revert done - reboot (or just log in on tty1) for a clean bare machine"

@@ -101,7 +101,9 @@ fcitx5、polkit drop-in、PAM 锁屏服务、chkpwd wrapper）、部署写入的
 （fcitx5/wireplumber/uwsm/environment.d/mimeapps/菜单条目）、字体别名、用户
 nix profile；默认再删 /nix + nix-daemon + nixbld。执行后下次启动回 getty 命令行登录。
 幂等，可重复跑。**不动**：GRUB/内核/OS 身份、用户密码、持久 journal、组定义
-（只退成员关系）。
+（只退成员关系）。**残留无害**：组定义（空成员）、/etc/shadow 属主与权限、
+持久 journal 都按设计保留，不影响后续部署或裸机登录；`/var/lib/nixarchy-deploy`
+状态目录已在卸载时删除。
 
 ## 包内容
 

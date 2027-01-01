@@ -7,6 +7,12 @@ Hyprland 桌面（[nixarchy](https://github.com/olafkfreund/nixarchy) 发行版�
 也支持 aarch64（已在 Raspberry Pi 4B 真机验证，见 [`docs/ARM64-RPI4.md`](docs/ARM64-RPI4.md)），
 开箱自带**简体中文**输入法（fcitx5 + 拼音）。
 
+> **⚠️ 只 `git clone` 是无法离线部署的。** `assets/` 目录（约 199M 离线素材：Nix 安装包、
+> nixpkgs 源码树、omarchy 树、壁纸）**按设计故意不进 git**（见 [`.gitignore`](.gitignore)）。
+> 裸 `git clone` 也能部署，但每个缺失资产都会**静默回退到网络**。要做到**零境外**部署，
+> 要么解压维护者发布的 zip（内含 `assets/`），要么用 [`tools/bundle-assets.sh`](tools/bundle-assets.sh)
+> 自行重建资产再部署。细节见 [`docs/OFFLINE-ASSETS.md`](docs/OFFLINE-ASSETS.md)。
+
 桌面树（omarchy v4.6.0，与架构无关）、Nix 安装包、nixpkgs 包定义和壁纸都**内置在 `assets/`**
 （见 [`assets/README.md`](assets/README.md)），因此部署只读本地文件，**零境外网络流量**。运行时
 二进制（hyprland、chromium 等）仍由 nixpkgs 定义通过已配置的 substituters（TUNA 优先）解析安装。
@@ -69,7 +75,7 @@ sudo bash install.sh      # 无人值守 + 静默、一次跑完；完整日志 
 
 > `assets/` 目录（约 199M 离线素材，含双架构 Nix：nix 安装包、nixpkgs 源码树、omarchy 树、壁纸）**不**保存在
 > 本 git 仓库里；请从维护者的发布 zip（`ctyunos-omarchy-online-20261228.zip`，双架构）获取，
-> 并按本节描述的结构放到 `assets/` 下。
+> 并按本节描述的结构放到 `assets/` 下——**或**用 [`tools/bundle-assets.sh`](tools/bundle-assets.sh) 自行重建。
 
 安装所需的一切境外来源都内置在本地 `assets/` 下（20261228 zip 共约 199 MB），使部署全离线 / 零境外：
 

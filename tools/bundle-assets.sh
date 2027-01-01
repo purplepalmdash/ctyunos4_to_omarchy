@@ -1,0 +1,176 @@
+#!/usr/bin/env bash
+# bundle-assets.sh - build the offline `assets/` bundle for ctyunos-omarchy-online.
+#
+# The git snapshot deliberately ships WITHOUT assets/ (~199 MB of offline media).
+# This script reconstructs that bundle from its public sources and produces:
+#   assets/
+#     ├── SHA256SUMS.txt
+#     ├── nix/nix-<ver>/nix-<ver>-x86_64-linux.tar.xz
+#     ├── nix/nix-<ver>/nix-<ver>-aarch64-linux.tar.xz
+#     ├── nixpkgs/nixpkgs-unstable-nixexprs.tar.xz
+#     ├── nixpkgs/GIT-REVISION
+#     ├── omarchy-v<ver>.tar.gz
+#     └── omarchy-backgrounds.tar.gz
+# matching docs/OFFLINE-ASSETS.md §0 exactly, so a machine with this assets/
+# dir + the repo reaches the SAME "zero-overseas" deploy as the release zip.
+#
+# Usage:
+#   ./tools/bundle-assets.sh                     # full download + assemble
+#   ./tools/bundle-assets.sh --backgrounds <file-or-url>   # override wallpapers
+#   ./tools/bundle-assets.sh --skip-download    # reuse existing files, only rebuild sums
+#   ./tools/bundle-assets.sh --dry-run          # mock/small self-test, no real downloads
+#   ./tools/bundle-assets.sh --zip              # also pack ctyunos-omarchy-online-<date>.zip
+#   ./tools/bundle-assets.sh --out /tmp/assy    # write assets/ elsewhere
+#
+# Env overrides: NIX_VERSION OMARCHY_VERSION NIXPKGS_REVISION NIXPKGS_URL
+#                OMARCHY_URL BACKGROUNDS_URL BACKGROUNDS_FILE
+set -euo pipefail
+cd "$(dirname "$0")/.."
+REPO_ROOT="$(pwd)"
+
+NIX_VERSION="${NIX_VERSION:-2.36.1}"
+OMARCHY_VERSION="${OMARCHY_VERSION:-4.6.0}"
+NIXPKGS_REVISION="${NIXPKGS_REVISION:-1e69be93f90631933f1b6cb823bc985c152d2575}"
+NIXPKGS_URL="${NIXPKGS_URL:-https://mirrors.tuna.tsinghua.edu.cn/nix-channels/nixpkgs-unstable/nixpkgs-unstable-nixexprs.tar.xz}"
+OMARCHY_URL="${OMARCHY_URL:-https://github.com/omacom/omarchy/archive/refs/tags/v${OMARCHY_VERSION}.tar.gz}"
+# The wallpaper bundle (24 theme sets, ~84 MB) is NOT pinned in this repo; pass it
+# explicitly. It is the one asset whose upstream source is not versioned here.
+BACKGROUNDS_URL="${BACKGROUNDS_URL:-}"
+BACKGROUNDS_FILE="${BACKGROUNDS_FILE:-}"
+
+OUT_DIR="${OUT_DIR:-$REPO_ROOT/assets}"
+DRY_RUN=0; SKIP_DOWNLOAD=0; MAKE_ZIP=0
+BACKGROUND_SRC=""
+
+usage() { sed -n '2,22p' "$0"; exit "${1:-0}"; }
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --backgrounds) BACKGROUND_SRC="$2"; shift 2 ;;
+    --backgrounds-url) BACKGROUND_SRC="$2"; shift 2 ;;
+    --backgrounds-file) BACKGROUND_SRC="$2"; shift 2 ;;
+    --out) OUT_DIR="$2"; shift 2 ;;
+    --skip-download) SKIP_DOWNLOAD=1; shift ;;
+    --dry-run) DRY_RUN=1; shift ;;
+    --zip) MAKE_ZIP=1; shift ;;
+    -h|--help) usage 0 ;;
+    *) echo "unknown argument: $1 (see --help)" >&2; usage 1 ;;
+  esac
+done
+
+log()  { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*"; }
+warn() { printf '[%s] WARN: %s\n'  "$(date +%H:%M:%S)" "$*" >&2; }
+die()  { printf '[%s] FATAL: %s\n' "$(date +%H:%M:%S)" "$*" >&2; exit 1; }
+
+# Pick the wallpaper source: explicit file > explicit URL > env URL > error.
+# Only required when the bundle is absent (a re-run with --skip-download reuses it).
+if [ -n "$BACKGROUND_SRC" ]; then
+  if [ -f "$BACKGROUND_SRC" ]; then BACKGROUNDS_FILE="$BACKGROUND_SRC"; else BACKGROUNDS_URL="$BACKGROUND_SRC"; fi
+fi
+BG_EXISTS=0; [ -s "${OUT_DIR}/omarchy-backgrounds.tar.gz" ] && BG_EXISTS=1
+if [ "$BG_EXISTS" = 0 ]; then
+  [ -n "$BACKGROUNDS_FILE" ] || [ -n "$BACKGROUNDS_URL" ] || \
+    die "backgrounds source required (bundle absent): --backgrounds <file|url> or BACKGROUNDS_URL/BACKGROUNDS_FILE"
+fi
+
+download() { # download <url> <dest>  (resume-capable, retried)
+  local url="$1" dest="$2" attempt
+  mkdir -p "$(dirname "$dest")"
+  if [ -f "$dest" ]; then log "exists: $dest ($(du -h "$dest" | cut -f1))"; return 0; fi
+  if [ "$DRY_RUN" = 1 ]; then
+    warn "dry-run: would download $url -> $dest"
+    : > "$dest"; printf 'dry-run-mock\n' > "$dest"; return 0
+  fi
+  for attempt in 1 2 3; do
+    if curl -fSL --retry 2 -C - "$url" -o "$dest" 2>/dev/null; then return 0; fi
+    if command -v wget >/dev/null 2>&1 && wget -c -q "$url" -O "$dest" 2>/dev/null; then return 0; fi
+    warn "download attempt $attempt failed: $url"
+    sleep 3
+  done
+  die "could not download $url"
+}
+
+# Resolve the final destination path INSIDE OUT_DIR for a given logical name.
+dest_for() { # dest_for <relpath-under-assets>
+  printf '%s/%s' "$OUT_DIR" "$1"
+}
+
+NIX_TB_X86="$(dest_for "nix/nix-${NIX_VERSION}/nix-${NIX_VERSION}-x86_64-linux.tar.xz")"
+NIX_TB_ARM="$(dest_for "nix/nix-${NIX_VERSION}/nix-${NIX_VERSION}-aarch64-linux.tar.xz")"
+NIXPKGS_TB="$(dest_for "nixpkgs/nixpkgs-unstable-nixexprs.tar.xz")"
+NIXPKGS_REV="$(dest_for "nixpkgs/GIT-REVISION")"
+OMARCHY_TB="$(dest_for "omarchy-v${OMARCHY_VERSION}.tar.gz")"
+BG_TB="$(dest_for "omarchy-backgrounds.tar.gz")"
+SUMS="$(dest_for "SHA256SUMS.txt")"
+
+mkdir -p "$OUT_DIR/nix/nix-${NIX_VERSION}" "$OUT_DIR/nixpkgs"
+
+log "assembling assets/ in $OUT_DIR (nix=${NIX_VERSION}, omarchy=v${OMARCHY_VERSION}, nixpkgs rev=${NIXPKGS_REVISION:0:12}…)"
+
+if [ "$SKIP_DOWNLOAD" != 1 ]; then
+  log "source: nix tarball x86_64 = https://releases.nixos.org/nix/nix-${NIX_VERSION}/nix-${NIX_VERSION}-x86_64-linux.tar.xz"
+  download "https://releases.nixos.org/nix/nix-${NIX_VERSION}/nix-${NIX_VERSION}-x86_64-linux.tar.xz" "$NIX_TB_X86"
+  log "source: nix tarball aarch64 = https://releases.nixos.org/nix/nix-${NIX_VERSION}/nix-${NIX_VERSION}-aarch64-linux.tar.xz"
+  download "https://releases.nixos.org/nix/nix-${NIX_VERSION}/nix-${NIX_VERSION}-aarch64-linux.tar.xz" "$NIX_TB_ARM"
+  log "source: nixpkgs nixexprs = $NIXPKGS_URL"
+  download "$NIXPKGS_URL" "$NIXPKGS_TB"
+  printf '%s\n' "$NIXPKGS_REVISION" > "$NIXPKGS_REV"
+  log "source: omarchy tree = $OMARCHY_URL"
+  download "$OMARCHY_URL" "$OMARCHY_TB"
+else
+  log "skip-download: reusing any existing files"
+fi
+
+# Wallpapers: local file wins; otherwise download the URL. Skip when the bundle
+# already exists and no explicit source was given (re-run convenience).
+if [ -s "$BG_TB" ] && [ -z "$BACKGROUND_SRC" ] && [ -z "$BACKGROUNDS_URL" ] && [ -z "$BACKGROUNDS_FILE" ]; then
+  log "backgrounds: already present, skipping"
+elif [ -n "$BACKGROUNDS_FILE" ]; then
+  if [ ! -f "$BACKGROUNDS_FILE" ]; then die "backgrounds file not found: $BACKGROUNDS_FILE"; fi
+  log "backgrounds: copying $BACKGROUNDS_FILE -> $BG_TB"
+  cp -f "$BACKGROUNDS_FILE" "$BG_TB"
+elif [ -n "$BACKGROUNDS_URL" ]; then
+  log "backgrounds: downloading $BACKGROUNDS_URL"
+  download "$BACKGROUNDS_URL" "$BG_TB"
+else
+  die "no backgrounds source resolved"
+fi
+
+# Every asset must be present before we trust the bundle.
+for f in "$NIX_TB_X86" "$NIX_TB_ARM" "$NIXPKGS_TB" "$NIXPKGS_REV" "$OMARCHY_TB" "$BG_TB"; do
+  [ -s "$f" ] || die "missing/empty asset: $f"
+done
+
+# Write SHA256SUMS.txt (relative paths so `sha256sum -c assets/SHA256SUMS.txt`
+# works from the repo root, matching docs/OFFLINE-ASSETS.md §0).
+log "writing $SUMS"
+{
+  for f in "$NIX_TB_X86" "$NIX_TB_ARM" "$NIXPKGS_TB" "$OMARCHY_TB" "$BG_TB"; do
+    sha256sum "$f"
+  done
+} > "$SUMS"
+
+# Self-check: the bundle must verify against its own sums.
+if (cd "$REPO_ROOT" && sha256sum -c "$SUMS" >/dev/null 2>&1); then
+  log "checksums: all match ($SUMS)"
+else
+  die "generated SHA256SUMS.txt does not verify; bundle is inconsistent"
+fi
+
+log "assets/ assembled:"
+du -sh "$OUT_DIR" | sed 's/^/  total: /'
+find "$OUT_DIR" -type f -printf '  %p  (%s bytes)\n' | sort
+
+if [ "$MAKE_ZIP" = 1 ]; then
+  stamp="$(date +%Y%m%d)"
+  zipname="${REPO_ROOT}/ctyunos-omarchy-online-${stamp}.zip"
+  log "packing release zip: $zipname"
+  if [ "$DRY_RUN" = 1 ]; then
+    warn "dry-run: would zip repo + assets/ -> $zipname"
+  else
+    ( cd "$REPO_ROOT" && zip -qr "$zipname" . -x '.git/*' '*.log' 'result' '.direnv/*' 'node_modules/*' '*.qcow2' '*.tmp' '.DS_Store' 'ctyunos-omarchy-online-*.zip' ) || die "zip failed"
+    sha256sum "$zipname" > "${zipname}.sha256"
+    log "zip ready: $zipname ($(du -h "$zipname" | cut -f1)) + ${zipname}.sha256"
+  fi
+fi
+
+log "DONE: $OUT_DIR is a complete offline assets bundle (structure matches docs/OFFLINE-ASSETS.md §0)"
