@@ -116,4 +116,27 @@ VM 实测参考：纯 TUNA 可达时全量约 12–15 分钟。
 （天气/定位）。这与"部署零海外"是两件事；如需运行期也零海外，需在主题/组件层
 关闭天气小组件（另案处理）。
 
+## 8. 自己重建 assets（tools/bundle-assets.sh）
+
+不想依赖维护者的发布 zip，可用仓库自带的 [`tools/bundle-assets.sh`](../tools/bundle-assets.sh)
+从公开源重建同一份离线资产：
+
+```sh
+# 壁纸是唯一未在仓库钉死版本的资产，必须显式给源（文件或 URL）
+./tools/bundle-assets.sh --backgrounds <壁纸包文件或URL>
+# 可选：顺带打发布 zip（仓库 + assets/，对标线上 zip 布局）
+./tools/bundle-assets.sh --backgrounds <…> --zip
+# 只想重算校验和、复用已下载文件
+./tools/bundle-assets.sh --skip-download
+```
+
+要点：
+
+- 默认从 **GitHub 拉钉死的 nixpkgs rev**（`1e69be93…`）与 omarchy v4.6.0，保证重建包
+  与发布 zip **内容一致**（可复现）；TUNA 只给最新版 nixexprs，无法复现这份快照。
+- 脚本会把 GitHub 的 gzip 归档**重压成真 `.tar.xz`**（`file` 显示 XZ），因为 stage 20
+  用 `tar xJf` 按 xz 解，gzip 文件会解不开。
+- 产出结构完全对齐 §0；`sha256sum -c assets/SHA256SUMS.txt` 全 OK 才算成功。
+- 壁纸来源不在仓库内（omarchy 的壁纸走独立的 folio 主题包），需自备；其余四项均可自动拉取。
+
 > AI生成

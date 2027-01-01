@@ -31,7 +31,12 @@ REPO_ROOT="$(pwd)"
 NIX_VERSION="${NIX_VERSION:-2.36.1}"
 OMARCHY_VERSION="${OMARCHY_VERSION:-4.6.0}"
 NIXPKGS_REVISION="${NIXPKGS_REVISION:-1e69be93f90631933f1b6cb823bc985c152d2575}"
-NIXPKGS_URL="${NIXPKGS_URL:-https://mirrors.tuna.tsinghua.edu.cn/nix-channels/nixpkgs-unstable/nixpkgs-unstable-nixexprs.tar.xz}"
+# Reproducibility first: fetch the EXACT pinned nixpkgs revision from GitHub so
+# the rebuilt bundle matches the release zip byte-for-byte in content. TUNA only
+# serves the *latest* nixexprs (its current rev differs from the pinned one), so
+# it cannot reproduce this snapshot. Override with NIXPKGS_URL if you really want
+# a different source (e.g. TUNA current: .../nix-channels/nixos-unstable/nixexprs.tar.xz).
+NIXPKGS_URL="${NIXPKGS_URL:-https://github.com/NixOS/nixpkgs/archive/${NIXPKGS_REVISION}.tar.gz}"
 OMARCHY_URL="${OMARCHY_URL:-https://github.com/omacom/omarchy/archive/refs/tags/v${OMARCHY_VERSION}.tar.gz}"
 # The wallpaper bundle (24 theme sets, ~84 MB) is NOT pinned in this repo; pass it
 # explicitly. It is the one asset whose upstream source is not versioned here.
@@ -89,6 +94,25 @@ download() { # download <url> <dest>  (resume-capable, retried)
   die "could not download $url"
 }
 
+# Ensure a downloaded tarball is really XZ (stage 20 reads it with `tar xJf`).
+# GitHub archive endpoints serve gzip; TUNA's nixexprs is already xz. Recompress
+# gzip/zstd inputs to xz in place so the saved .tar.xz is genuine.
+as_xz() { # as_xz <file>
+  local f="$1"
+  [ -s "$f" ] || return 0
+  if file "$f" 2>/dev/null | grep -qi 'xz compressed'; then return 0; fi
+  local dir tmp
+  dir="$(mktemp -d)"
+  if tar xf "$f" -C "$dir" 2>/dev/null; then
+    tmp="${f}.recomp"
+    ( cd "$dir" && tar cJf "$tmp" . ) && mv "$tmp" "$f"
+    log "recompressed $f to genuine xz"
+  else
+    warn "could not recompress $f to xz (stage 20 may fail to extract it)"
+  fi
+  rm -rf "$dir"
+}
+
 # Resolve the final destination path INSIDE OUT_DIR for a given logical name.
 dest_for() { # dest_for <relpath-under-assets>
   printf '%s/%s' "$OUT_DIR" "$1"
@@ -113,6 +137,7 @@ if [ "$SKIP_DOWNLOAD" != 1 ]; then
   download "https://releases.nixos.org/nix/nix-${NIX_VERSION}/nix-${NIX_VERSION}-aarch64-linux.tar.xz" "$NIX_TB_ARM"
   log "source: nixpkgs nixexprs = $NIXPKGS_URL"
   download "$NIXPKGS_URL" "$NIXPKGS_TB"
+  [ "$DRY_RUN" = 1 ] || as_xz "$NIXPKGS_TB"
   printf '%s\n' "$NIXPKGS_REVISION" > "$NIXPKGS_REV"
   log "source: omarchy tree = $OMARCHY_URL"
   download "$OMARCHY_URL" "$OMARCHY_TB"
@@ -156,6 +181,26 @@ else
   die "generated SHA256SUMS.txt does not verify; bundle is inconsistent"
 fi
 
+# Mirror the release layout: assets/README.md describing the bundle (the release
+# zip ships it; the git repo does not, since assets/ is gitignored).
+if [ ! -f "$OUT_DIR/README.md" ]; then
+  cat > "$OUT_DIR/README.md" <<EOF
+# assets/ (offline bundle)
+
+Built by tools/bundle-assets.sh for ctyunos-omarchy-online.
+
+- nix/nix-${NIX_VERSION}/nix-${NIX_VERSION}-x86_64-linux.tar.xz   (Nix installer, x86_64)
+- nix/nix-${NIX_VERSION}/nix-${NIX_VERSION}-aarch64-linux.tar.xz  (Nix installer, aarch64)
+- nixpkgs/nixpkgs-unstable-nixexprs.tar.xz + GIT-REVISION          (nixpkgs source, rev ${NIXPKGS_REVISION})
+- omarchy-v${OMARCHY_VERSION}.tar.gz                                (omarchy desktop tree)
+- omarchy-backgrounds.tar.gz                                       (24 theme wallpaper sets)
+- SHA256SUMS.txt                                                    (integrity)
+
+Verify with:  sha256sum -c assets/SHA256SUMS.txt   (from the repo root)
+EOF
+  log "wrote assets/README.md (release-layout mirror)"
+fi
+
 log "assets/ assembled:"
 du -sh "$OUT_DIR" | sed 's/^/  total: /'
 find "$OUT_DIR" -type f -printf '  %p  (%s bytes)\n' | sort
@@ -167,7 +212,16 @@ if [ "$MAKE_ZIP" = 1 ]; then
   if [ "$DRY_RUN" = 1 ]; then
     warn "dry-run: would zip repo + assets/ -> $zipname"
   else
+    # Stage the bundle under repo/assets so the zip mirrors the release layout
+    # (repo files + assets/). OUT_DIR may live elsewhere, so copy it in.
+    staged=0
+    if [ "$OUT_DIR" != "$REPO_ROOT/assets" ]; then
+      rm -rf "$REPO_ROOT/assets"
+      cp -a "$OUT_DIR" "$REPO_ROOT/assets"
+      staged=1
+    fi
     ( cd "$REPO_ROOT" && zip -qr "$zipname" . -x '.git/*' '*.log' 'result' '.direnv/*' 'node_modules/*' '*.qcow2' '*.tmp' '.DS_Store' 'ctyunos-omarchy-online-*.zip' ) || die "zip failed"
+    [ "$staged" = 1 ] && rm -rf "$REPO_ROOT/assets"
     sha256sum "$zipname" > "${zipname}.sha256"
     log "zip ready: $zipname ($(du -h "$zipname" | cut -f1)) + ${zipname}.sha256"
   fi
